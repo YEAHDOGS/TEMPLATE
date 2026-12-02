@@ -41,11 +41,12 @@ Never write the owner's name, pseudonym, alias, or any personal information anyw
 
 ## Git workflow
 - `master` is the root, default and production branch, here and in every app made from this template. There is no `main` branch: never create one, push to one, target one with a pull request, or reference one in workflows, docs or Cloudflare settings.
+<!-- git-mode: template -->
 - Start every task from an up-to-date `master` unless told to build on another branch.
 - Branch per task, named `[agent]-[month]-[feature-name]`: your agent name in lowercase, the two-digit month, and a short kebab-case feature name. Example: `codex-10-tauri-shell`.
-<!-- setup:git -->
 - Commit to your feature branch as you go, in small, described steps. When the task is verified, report the branch name so it can be reviewed, pushed and merged.
-<!-- /setup:git -->
+<!-- /git-mode -->
+- Commit as the AI that made the change, never under the owner's git identity: set both author and committer to your agent name and your vendor's noreply address on each commit, without changing git config. Example: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit`.
 - Generated data, background-script output and local builds belong in `.gitignore`.
 
 ## Stack

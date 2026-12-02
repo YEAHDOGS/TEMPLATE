@@ -10,7 +10,10 @@ const ROOT = import.meta.dirname;
 const ADDONS_DIR = join(ROOT, 'addons');
 const DESKTOP_DIR = join(ADDONS_DIR, 'desktop');
 const CLOUDFLARE_DIR = join(ADDONS_DIR, 'cloudflare');
-const GIT_POLICIES = JSON.parse(readFileSync(join(ADDONS_DIR, 'agents', 'git-policies.json'), 'utf8'));
+const GIT_DIR = join(ADDONS_DIR, 'git');
+// Loaded in main(), once setup knows addons/ is still here.
+const GIT_MODE_MODULE = './addons/git/files/scripts/git-mode.js';
+const PR_MODE = 'pr';
 const SETUP_PATHS = ['start.js', 'start.ps1', 'start.sh', 'addons'];
 const PLATFORMS = [
   { label: 'web', value: 'web' },
@@ -205,10 +208,11 @@ async function selectPlatforms() {
 }
 
 /**
- * Writes AGENTS.md: the app's own Project section, the chosen git policy and, with the desktop shell, its rules.
- * @param {{ title: string, name: string, description: string, statements: string[], dataUrl: string, gitRule: string, platforms: string[] }} app
+ * Writes AGENTS.md: the app's own Project section, the chosen git mode and, with the desktop shell, its rules.
+ * @param {{ title: string, name: string, description: string, statements: string[], dataUrl: string, platforms: string[] }} app
+ * @param {(text: string) => string} withGitMode Sets the Git mode block.
  */
-function writeAgents(app) {
+function writeAgents(app, withGitMode) {
   const project = [
     '## Project',
     `- **Name**: ${app.title} (\`${app.name}\`)`,
@@ -225,9 +229,8 @@ function writeAgents(app) {
   const path = join(ROOT, 'AGENTS.md');
   const text = readFileSync(path, 'utf8')
     .replace(MARKER('project'), () => `${project}\n`)
-    .replace(MARKER('git'), () => `- ${app.gitRule}\n`)
     .replace(MARKER('desktop'), () => desktop);
-  writeFileSync(path, text);
+  writeFileSync(path, withGitMode(text));
 }
 
 /** Points the page title, description and web manifest at the new app. */
@@ -281,10 +284,10 @@ async function main() {
   if (!platforms.length) return console.log('Choose at least one platform; nothing changed.');
   const nativePlatforms = platforms.filter((platform) => platform !== 'web');
 
-  console.log(`\n${COLOR.yellow}Git workflow${COLOR.reset} for AI agents (goes in AGENTS.md):`);
-  GIT_POLICIES.forEach((policy, i) => console.log(`  ${i + 1}. ${policy.label}`));
-  const policyIndex = Number(await ask('Pick one', '1')) - 1;
-  const gitRule = (GIT_POLICIES[policyIndex] ?? GIT_POLICIES[0]).rule;
+  const { GIT_MODES, setGitMode } = await import(GIT_MODE_MODULE);
+  console.log(`\n${COLOR.yellow}Git mode${COLOR.reset} for AI agents (goes in AGENTS.md; change it later with \`npm run git:mode\`):`);
+  GIT_MODES.forEach((mode, i) => console.log(`  ${i + 1}. ${mode.label}: ${COLOR.dim}${mode.summary}${COLOR.reset}`));
+  const gitMode = GIT_MODES[Number(await ask('Pick one', '1')) - 1] ?? GIT_MODES[0];
 
   const statements = [];
   let dataUrl = '';
@@ -307,12 +310,14 @@ async function main() {
   const { name: _templateName, description: _templateDescription, ...templatePkg } = JSON.parse(readFileSync(pkgPath, 'utf8'));
   const pkg = { name, description, ...templatePkg };
   addCloudflare(pkg, { name, cfName: values.__APP_CFNAME__, values });
+  cpSync(join(GIT_DIR, 'files'), ROOT, { recursive: true });
+  pkg.scripts['git:mode'] = 'node scripts/git-mode.js';
   if (nativePlatforms.length) addDesktop(pkg, values, platforms);
   else writeBuildWorkflow(platforms);
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
   rmSync(join(ROOT, 'package-lock.json'), { force: true });
   writePageMeta(title, description);
-  writeAgents({ title, name, description, statements, dataUrl, gitRule, platforms });
+  writeAgents({ title, name, description, statements, dataUrl, platforms }, (text) => setGitMode(text, gitMode));
   const readme = readFileSync(join(ADDONS_DIR, 'app-readme.md'), 'utf8') + (nativePlatforms.length ? readFileSync(join(DESKTOP_DIR, 'readme-section.md'), 'utf8').replace('__PLATFORMS__', nativePlatforms.join(', ')) : '');
   writeFileSync(join(ROOT, 'README.md'), readme);
   fillPlaceholders('README.md', values);
@@ -323,6 +328,7 @@ async function main() {
   console.log('  npm install');
   if (nativePlatforms.length) console.log('  npm run tauri:dev');
   console.log('  npm run dev\n');
+  if (gitMode.id === PR_MODE) console.log(`${COLOR.yellow}PR Mode:${COLOR.reset} once the GitHub repo exists and master is pushed, lock master with \`npm run git:mode -- pr\`.\n`);
 }
 
 main().finally(() => pipedInput?.close());

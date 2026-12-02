@@ -27,6 +27,13 @@ This app is Cloudflare serverless. The deployment target depends on what it need
 
 `master` is the only root branch. There is no `main` branch. Keep `master` as the GitHub default branch and the Cloudflare Pages production branch; all other work happens on feature branches merged into `master`.
 
+## Git mode
+
+`AGENTS.md` tells AI agents how to use git, and every agent commits under its own name. `npm run git:mode` shows the current mode; switch with `npm run git:mode -- <mode>`:
+
+- `greenfield`: no customers or money yet. Agents commit to a branch per task, then push straight to `master`. A change over 1000 lines opens a pull request for approval instead, unless told otherwise.
+- `pr`: customers and money are involved. Every change, whatever its size, goes through a pull request the owner approves and merges. Switching to it also locks `master` on GitHub (needs the GitHub CLI signed in as a repository admin, and `master` already pushed). Rerun it if the lock failed.
+
 ## Environments
 
 Never use production data in local development or staging. Native apps call Cloudflare APIs and never connect directly to D1.

@@ -50,13 +50,20 @@ node start.js
 npm install
 ```
 
-Setup asks for the package name, title, description, target platforms, git workflow, and optional app details. Target platforms come from a checkbox list (arrow keys move, space toggles, `a` or the "all" row checks everything, Enter confirms), so any combination of Web, Android, iOS, macOS, Windows, and Linux works. Piped answers (`node start.js < answers.txt`) give platforms as comma-separated numbers instead. Every generated app receives Cloudflare Pages, Functions, D1, and branch deployment workflows. Native selections also add a Tauri 2 shell and a manually triggered GitHub Actions workflow that builds selected targets on compatible runners.
+Setup asks for the package name, title, description, target platforms, git mode, and optional app details. Target platforms come from a checkbox list (arrow keys move, space toggles, `a` or the "all" row checks everything, Enter confirms), so any combination of Web, Android, iOS, macOS, Windows, and Linux works. Piped answers (`node start.js < answers.txt`) give platforms as comma-separated numbers instead. Every generated app receives Cloudflare Pages, Functions, D1, and branch deployment workflows. Native selections also add a Tauri 2 shell and a manually triggered GitHub Actions workflow that builds selected targets on compatible runners.
+
+The git mode tells AI agents how to use git, and every agent commits under its own name (Claude commits as Claude):
+
+- **Greenfield** (default): no customers or money yet. Agents commit to a branch per task, then push straight to `master`. A change over 1000 lines opens a pull request for approval instead, unless told otherwise.
+- **PR Mode**: customers and money are involved. Agents use a branch per feature and every change, whatever its size, goes through a pull request. `npm run git:mode -- pr` locks `master` on GitHub so only pull requests reach it.
+
+Generated apps keep `scripts/git-mode.js`, so `npm run git:mode -- <greenfield|pr>` switches mode later.
 
 If the folder's current branch is `main` (for example after `git init`), setup renames it to `master`. Then `start.js` removes itself and `addons/` so the generated app carries no setup code. `start.ps1` and `start.sh` are shortcuts for `node start.js`.
 
 ## Working on the template
 
 - Theme tokens and custom variants: `src/styles/theme.css`
-- Agent rules: `AGENTS.md` (`<!-- setup:* -->` blocks are rewritten by `start.js`)
+- Agent rules: `AGENTS.md` (`<!-- setup:* -->` blocks are rewritten by `start.js`; the `<!-- git-mode -->` block holds the git mode rules)
 - Tauri add-on: `addons/desktop/` (`files/` is copied into selected apps; the shell lands in `src/tauri/`)
 - Cloudflare Pages, Functions, D1, and deployment workflow: `addons/cloudflare/files/` (generated apps get `api/functions/`, `api/migrations/` and `api/wrangler.jsonc`)
