@@ -19,6 +19,8 @@ const DAY_MS = 86_400_000;
 // Hijacked releases are usually caught within days, so brand-new versions wait for the next week.
 const MIN_AGE_DAYS = 3;
 const NEWEST_ALLOWED = new Date(Date.now() - MIN_AGE_DAYS * DAY_MS);
+// The parts of one release are published minutes apart.
+const RELEASE_MS = 3_600_000;
 
 /** Fetches JSON, or throws with the address that failed. */
 async function getJson(url, headers = {}) {
@@ -74,12 +76,19 @@ async function updateActions() {
 }
 
 /** Resolves every package again, including the ones other packages bring in. */
-function updateLockfile() {
+async function updateLockfile() {
+  // A version somebody chose by hand can be newer than the waiting time allows. npm has to be able to see it.
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const published = await Promise.all(Object.entries({ ...dependencies, ...devDependencies }).map(async ([name, range]) => {
+    const { time } = await getJson(`${NPM_REGISTRY}/${name}`);
+    return Date.parse(time[range.slice(1)]) + RELEASE_MS;
+  }));
+  const cutoff = new Date(Math.max(NEWEST_ALLOWED.getTime(), ...published));
   rmSync(join(ROOT, 'package-lock.json'), { force: true });
-  const command = `npm install --package-lock-only --ignore-scripts --no-audit --no-fund --before=${NEWEST_ALLOWED.toISOString()}`;
+  const command = `npm install --package-lock-only --ignore-scripts --no-audit --no-fund --before=${cutoff.toISOString()}`;
   if (spawnSync(command, { cwd: ROOT, stdio: 'inherit', shell: true }).status !== 0) throw new Error('The new versions do not fit together.');
 }
 
 await updatePackages();
 await updateActions();
-updateLockfile();
+await updateLockfile();
