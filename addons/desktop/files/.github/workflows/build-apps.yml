@@ -1,10 +1,17 @@
 name: Build apps
 
-# Manual: Actions > Build apps > Run workflow. Each platform builds on its own runner and uploads its installers.
-#   Android: signed with the ANDROID_KEYSTORE secret (base64) and ANDROID_KEYSTORE_PASSWORD. Without them the APK gets
-#            a throwaway signature: it installs for testing but can't update an earlier copy.
-#   iOS:     needs the APPLE_* signing secrets (https://v2.tauri.app/distribute/sign/ios/). Without them it builds for
-#            the simulator, which proves the app compiles.
+# Builds the native apps, each on its own runner, and puts the files on this repository's Releases page.
+#   Previews: the Deploy workflow calls this for every branch. Set the repository variable PREVIEW_PLATFORMS
+#             (for example "windows android") to build fewer: private repositories pay for minutes, and Apple ones
+#             cost ten times as much. "none" turns app previews off.
+#   Releases: Actions > Build apps > Run workflow. Makes a draft release named after the version in package.json.
+#
+# Optional signing secrets. Without them everything still builds, for testing only:
+#   Android: ANDROID_KEYSTORE (base64) and ANDROID_KEYSTORE_PASSWORD
+#   macOS:   APPLE_CERTIFICATE (base64), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD,
+#            APPLE_TEAM_ID (https://v2.tauri.app/distribute/sign/macos/)
+#   iOS:     APPLE_API_ISSUER, APPLE_API_KEY, APPLE_API_PRIVATE_KEY, APPLE_DEVELOPMENT_TEAM
+#            (https://v2.tauri.app/distribute/sign/ios/). Without them it builds for the simulator.
 on:
   workflow_dispatch:
     inputs:
@@ -13,13 +20,20 @@ on:
         type: choice
         default: all
         options: __PLATFORM_OPTIONS__
+  workflow_call:
+    inputs:
+      channel:
+        type: string
+        required: true
+      name:
+        type: string
+        required: true
+      url:
+        type: string
+        default: ''
 
 permissions:
   contents: read
-
-concurrency:
-  group: build-apps-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   plan:
@@ -29,117 +43,102 @@ jobs:
     steps:
       - id: plan
         env:
-          PLATFORM: ${{ inputs.platform }}
           # The app's targets. Add or remove one here and in the options above.
-          TARGETS: __PLATFORMS_JSON__
+          TARGETS: __PLATFORMS__
+          WANTED: ${{ inputs.platform || vars.PREVIEW_PLATFORMS || 'all' }}
         run: |
-          jq -nc --arg platform "$PLATFORM" --argjson targets "$TARGETS" '[
-            { platform: "windows", os: "windows-latest" },
-            { platform: "macos", os: "macos-15" },
-            { platform: "linux", os: "ubuntu-24.04" },
-            { platform: "android", os: "ubuntu-24.04" },
-            { platform: "ios", os: "macos-15" }
-          ] | map(select(.platform as $p | ($targets | index($p)) and ($platform == "all" or $platform == $p)))
-            | "matrix=" + tojson' -r >> "$GITHUB_OUTPUT"
+          matrix=$(jq -nc --arg targets "$TARGETS" --arg wanted "$WANTED" '
+            ($targets | split(" ")) as $targets | ($wanted | split(" ")) as $wanted | [
+              { platform: "windows", os: "windows-latest" },
+              { platform: "macos", os: "macos-15" },
+              { platform: "linux", os: "ubuntu-24.04" },
+              { platform: "android", os: "ubuntu-24.04" },
+              { platform: "ios", os: "macos-15" }
+            ] | map(select(.platform as $p | ($targets | index([$p])) and ($wanted == ["all"] or ($wanted | index([$p])))))')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.platform }}
     needs: plan
+    if: needs.plan.outputs.matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
+    env:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/build-app
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src/tauri
-
-      - name: Build for Windows
-        if: matrix.platform == 'windows'
-        run: npx tauri build --bundles nsis,msi
-
-      - name: Build for macOS (Intel and Apple silicon)
-        if: matrix.platform == 'macos'
-        run: |
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          npx tauri build --target universal-apple-darwin --bundles app,dmg
-
-      - name: Build for Linux
-        if: matrix.platform == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xdg-utils
-          npx tauri build --bundles deb,rpm,appimage
-
-      - uses: actions/setup-java@v5
-        if: matrix.platform == 'android'
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Build for Android
-        if: matrix.platform == 'android'
-        env:
-          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-          export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
-          npx tauri android init
-          npm run tauri:icon
-          npx tauri android build --apk
-          keystore="$RUNNER_TEMP/release.jks"
-          if [ -n "$ANDROID_KEYSTORE" ]; then
-            printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
-          else
-            echo "::warning::No ANDROID_KEYSTORE secret: this APK is for testing only."
-            export ANDROID_KEYSTORE_PASSWORD=throwaway
-            keytool -genkeypair -keystore "$keystore" -storepass throwaway -alias app -keyalg RSA -validity 30 -dname CN=test
-          fi
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          find src/tauri/gen/android -name '*-release-unsigned.apk' | while read -r apk; do
-            "$tools/zipalign" -f -p 4 "$apk" "$apk.aligned"
-            "$tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "${apk%-unsigned.apk}.apk" "$apk.aligned"
-            rm "$apk" "$apk.aligned"
-          done
-
-      - name: Build for iOS
-        if: matrix.platform == 'ios'
-        env:
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
-          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
-        run: |
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-          npx tauri ios init
-          npm run tauri:icon
-          if [ -n "$APPLE_API_PRIVATE_KEY" ]; then
-            export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-            printf '%s' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
-            npx tauri ios build --export-method app-store-connect
-          else
-            echo "::warning::No Apple signing secrets: building for the simulator only."
-            npx tauri ios build --target aarch64-sim
-          fi
-
+          platform: ${{ matrix.platform }}
+          channel: ${{ inputs.channel || 'release' }}
+          name: ${{ inputs.name }}
+          url: ${{ inputs.url }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
+          path: out/
           if-no-files-found: error
-          path: |
-            src/tauri/target/release/bundle/*/*.*
-            src/tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-            src/tauri/gen/android/app/build/outputs/apk/**/*-release.apk
-            src/tauri/gen/apple/build/**/*.ipa
-            src/tauri/gen/apple/build/**/*.app
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    # One platform failing doesn't hold back the others.
+    if: ${{ !cancelled() && needs.plan.outputs.matrix != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+      NAME: ${{ inputs.name }}
+      ADDRESS: ${{ inputs.url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the preview
+        if: inputs.channel == 'preview'
+        run: |
+          tag="preview-$NAME"
+          page="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+          {
+            printf 'Newest push to `%s`.\n\n' "$BRANCH"
+            [ -z "$ADDRESS" ] || printf -- '- **[Web and iPhone](%s)**: opens in any browser\n' "$ADDRESS"
+            for entry in \
+              'windows.exe|Windows|if a warning appears, choose More info, then Run anyway' \
+              'macos.dmg|Mac (Apple silicon)|the first time, allow it under System Settings > Privacy & Security' \
+              'linux.AppImage|Linux|make it executable, then open it' \
+              'android.apk|Android|allow installing from your browser when asked' \
+              'ios-simulator.zip|iPhone simulator|for a Mac with Xcode'
+            do
+              IFS='|' read -r file label hint <<< "$entry"
+              [ ! -f "out/$file" ] || printf -- '- **[%s](%s/download/%s/%s)**: %s\n' "$label" "$page" "$tag" "$file" "$hint"
+            done
+          } > notes.md
+          gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$tag" out/* --prerelease --target "$GITHUB_SHA" --title "Preview: $BRANCH" --notes-file notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state=success -f context='Get the apps' -f description='Downloads for each platform' -f target_url="$page/tag/$tag"
+      - name: Draft the release
+        if: inputs.channel != 'preview'
+        run: |
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw' | jq -r .version)
+          if gh release view "v$version" >/dev/null 2>&1; then gh release upload "v$version" out/* --clobber
+          else gh release create "v$version" out/* --draft --target "$GITHUB_SHA" --title "v$version"; fi

@@ -1,0 +1,23 @@
+name: Clean up
+
+# Deleting a branch deletes its preview and its app downloads.
+on: delete
+
+permissions:
+  contents: write
+
+jobs:
+  remove:
+    if: github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node scripts/cloud.js remove "$BRANCH"
+        env:
+          BRANCH: ${{ github.event.ref }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

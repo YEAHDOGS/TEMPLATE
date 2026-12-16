@@ -2,7 +2,7 @@
   "development": {
     "clerkPublishableKey": "",
     "apiUrl": "",
-    "origins": ["http://localhost:5173"]
+    "origins": []
   },
   "staging": {
     "clerkPublishableKey": "",

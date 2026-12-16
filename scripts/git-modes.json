@@ -7,7 +7,7 @@
       "**Git mode: Greenfield.** No customers and no money yet, so version control stays out of the way.",
       "Work on one branch per task, named `[agent]-[month]-[feature-name]`: your agent name in lowercase, the two-digit month, and a short kebab-case feature name. Example: `claude-10-tauri-shell`. Start it from an up-to-date `master` unless told to build on another branch.",
       "Commit to the branch as you go, in small, described steps.",
-      "When the task is verified, rebase the branch onto the latest `master`, fast-forward `master` to it and push `master`. No pull request is needed. With no remote yet, update local `master` and say so.",
+      "When the task is verified, push the branch, so it gets a preview the owner can open. Then rebase it onto the latest `master`, fast-forward `master` to it and push `master`. No pull request is needed. With no remote yet, update local `master` and say so.",
       "If the branch changes more than 1000 lines (added plus deleted, lockfiles excluded: `git diff --shortstat master...HEAD -- . \":(exclude)package-lock.json\" \":(exclude)*.lock\"`), push the branch and open a pull request into `master` instead. Merge it only after the owner approves it.",
       "An explicit instruction from the owner overrides the 1000-line rule either way.",
       "Never force-push `master` or rewrite its history."
@@ -21,7 +21,7 @@
       "**Git mode: PR Mode.** Customers and money are involved, so every change is careful and reviewed.",
       "Work on one branch per feature, never mixing features, named `[agent]-[month]-[feature-name]`: your agent name in lowercase, the two-digit month, and a short kebab-case feature name. Example: `claude-10-tauri-shell`. Start it from an up-to-date `master` unless told to build on another branch.",
       "Commit to the branch as you go, in small, described steps.",
-      "Every change reaches `master` through a pull request, whatever its size. When the task is verified, push the branch, open a pull request into `master` and report its link.",
+      "Every change reaches `master` through a pull request, whatever its size. When the task is verified, push the branch, open a pull request into `master` and report its link and its preview's.",
       "Never push to `master`, merge a pull request, or bypass branch protection (no `gh pr merge --admin`). The owner approves and merges every pull request.",
       "`master` is locked on GitHub by `npm run git:mode -- pr`. If `gh api repos/{owner}/{repo}/branches/master/protection` shows it unprotected, tell the owner before opening the pull request."
     ]

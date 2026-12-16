@@ -16,12 +16,33 @@ Setup asks a few questions, writes only what the app needs, deletes itself, then
 | Question | What it decides |
 | --- | --- |
 | Target platforms | Web only, or a Tauri 2 app for any mix of Android, iOS, Windows, macOS and Linux |
-| Accounts or saved data? | Yes: Clerk sign-in, a Cloudflare Worker API and D1. No: a static site on Cloudflare Pages |
+| Accounts or saved data? | Yes: Clerk sign-in, an API and a D1 database. No: static files, free to serve. Both run on Cloudflare Workers |
 | Clerk publishable key | Blank makes a development Clerk app on the spot, with a link to claim it |
+| Cloudflare environments | Production always, plus `staging`, `dev` or both. Every branch gets a preview whatever you pick |
 | Git mode | How AI agents use Git (below) |
 | GitHub repository | Owner, private or public; then it pushes `master` |
 
-Set `DOGS_CLERK_PUBLISHABLE_KEY` on your machine to make every new app default to the same Clerk app, so people have one DOGS account everywhere. Answers can be piped, one per line: `node start.js < answers.txt`.
+Set these environment variables once and setup stops asking for them:
+
+| Variable | What it does |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | New apps deploy and preview from their first push. `npm run cloud -- connect` in any app says where to find them |
+| `DOGS_CLERK_PUBLISHABLE_KEY` | Every new app uses the same Clerk app, so people have one DOGS account everywhere |
+
+Answers can be piped, one per line: `node start.js < answers.txt`.
+
+## Every change can be tried right away
+
+Pushing a branch is enough. A minute later it is online at its own address, and for native apps the installers for each platform follow on one download page, connected to that same preview. Both are linked from the commit and the pull request.
+
+| | Updates on | Data |
+| --- | --- | --- |
+| **Previews**, always on | every push to a branch | test data |
+| **`dev`**, optional | every push to a branch, at one fixed address | test data |
+| **`staging`**, optional | every push to `master`; you then release to production | its own |
+| **`production`**, always on | every push to `master` | real |
+
+Three environments is the most an app can have. `npm run cloud -- enable staging` (or `dev`) turns one on later.
 
 ## Git modes
 
@@ -45,7 +66,7 @@ The command rewrites the rules in `AGENTS.md`. On GitHub's free plan only public
 - **Accounts**: Clerk on every platform, behind one `session` object. Returning users are on screen at first paint, sessions survive going offline, and visitors who never sign in download nothing from Clerk.
 - **API and data**: one Worker serves the app and `/api/*`. Every route needs a signed-in user unless marked open, and is rate-limited. No Clerk secret to deploy, no database IDs to paste.
 - **Native apps**: Tauri 2 with icons, a strict security policy, one running copy at a time, and links that open the app.
-- **Delivery**: GitHub Actions tests and builds every push, previews branches, deploys `master`, and builds installers for each platform.
+- **Delivery**: GitHub Actions tests every push, puts every branch online, builds its installers, deploys `master`, and drafts releases.
 
 Each generated app's README covers its own commands and first deploy.
 
@@ -57,6 +78,8 @@ Each generated app's README covers its own commands and first deploy.
 | `AGENTS.md` | Rules for AI agents. `start.js` rewrites the `<!-- setup:* -->` blocks; `git:mode` rewrites the `<!-- git-mode -->` block |
 | `start.js`, `addons/setup/` | Setup: questions, files, Git and GitHub. `start.cmd`, `start.bat`, `start.ps1` and `start.sh` only launch it |
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
-| `addons/static/` | Cloudflare Pages deploy for apps without accounts or data |
-| `addons/desktop/` | The Tauri shell and its release workflow |
+| `addons/cloud/` | Deploys, previews and environments, for every app |
+| `addons/static/` | The Worker config for apps without accounts or data |
+| `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
+| `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform |
 | `scripts/git-mode.js` | The Git mode switch, shared by this repo and every app |

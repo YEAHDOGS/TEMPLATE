@@ -59,15 +59,21 @@ export function commitApp(title) {
 /**
  * Creates the GitHub repository if it doesn't exist and pushes master. Never touches a repository that has content.
  * @param {{ repository: string, visibility: string } | null} target Null pushes to the existing remote.
+ * @param {() => void} beforePush Runs once the repository exists.
  * @returns {string} What went wrong, or an empty string.
  */
-export function publishApp(target) {
+export function publishApp(target, beforePush) {
   if (target) {
     const isEmpty = run('gh', ['repo', 'view', target.repository, '--json', 'isEmpty', '--jq', '.isEmpty']);
     if (isEmpty === 'false') return `${target.repository} already has content, so nothing was pushed.`;
     if (isEmpty === null && run('gh', ['repo', 'create', target.repository, `--${target.visibility}`]) === null) return `GitHub refused to create ${target.repository}.`;
     git('remote', 'remove', 'origin');
     git('remote', 'add', 'origin', `https://github.com/${target.repository}.git`);
+  }
+  try {
+    beforePush();
+  } catch {
+    return 'GitHub refused the Cloudflare keys, so nothing was pushed. Run `npm run cloud -- connect`, then push.';
   }
   return git('push', '--quiet', '--set-upstream', 'origin', ROOT_BRANCH) === null ? `The push failed. Run \`git push -u origin ${ROOT_BRANCH}\` to see why.` : '';
 }

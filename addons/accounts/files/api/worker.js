@@ -5,6 +5,9 @@ import { authenticate } from './auth.js';
 
 // Where the Tauri app runs from: macOS, iOS and Linux use the first, Windows and Android the second.
 const NATIVE_ORIGINS = ['tauri://localhost', 'http://tauri.localhost'];
+// Development also accepts the app from this computer, on whichever port was free.
+const DEVELOPMENT = 'development';
+const LOCAL_ORIGIN = /^http:\/\/localhost(:\d+)?$/;
 const CORS_MAX_AGE_S = 86_400;
 
 /** @typedef {{ request: Request, env: any, user: { userId: string, sessionId: string } | null }} RouteContext */
@@ -23,11 +26,11 @@ const ROUTES = {
 const fail = (status, error) => Response.json({ error }, { status });
 
 /** Runs the matching route after the sign-in and rate limit checks. */
-async function respond(request, env, allowedOrigins) {
+async function respond(request, env, isAllowedOrigin) {
   const route = ROUTES[`${request.method} ${new URL(request.url).pathname}`];
   if (!route) return fail(404, 'Not found');
   const { clerkPublishableKey } = ENVIRONMENTS[env.ENVIRONMENT];
-  const user = route.open ? null : await authenticate(request, clerkPublishableKey, allowedOrigins);
+  const user = route.open ? null : await authenticate(request, clerkPublishableKey, isAllowedOrigin);
   const caller = user?.userId ?? request.headers.get('CF-Connecting-IP') ?? 'local';
   if (!(await env.RATE_LIMITER.limit({ key: caller })).success) return fail(429, 'Too many requests');
   if (!route.open && !user) return fail(401, 'Sign in first');
@@ -37,21 +40,22 @@ async function respond(request, env, allowedOrigins) {
 export default {
   /** @param {Request} request @param {any} env */
   async fetch(request, env) {
-    const allowedOrigins = [new URL(request.url).origin, ...ENVIRONMENTS[env.ENVIRONMENT].origins, ...NATIVE_ORIGINS];
+    const origin = request.headers.get('Origin');
+    const known = [new URL(request.url).origin, ...ENVIRONMENTS[env.ENVIRONMENT].origins, ...NATIVE_ORIGINS];
+    const isAllowedOrigin = (from) => known.includes(from) || (env.ENVIRONMENT === DEVELOPMENT && LOCAL_ORIGIN.test(from));
     let response;
     if (request.method === 'OPTIONS') response = new Response(null, { status: 204 });
     else {
-      response = await respond(request, env, allowedOrigins).catch((error) => {
+      response = await respond(request, env, isAllowedOrigin).catch((error) => {
         console.error(error);
         return fail(500, 'Something went wrong');
       });
     }
     const headers = new Headers(response.headers);
-    const origin = request.headers.get('Origin');
     headers.append('Vary', 'Origin');
     // Answers are private to the caller unless a route chose its own caching.
     if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'no-store');
-    if (origin && allowedOrigins.includes(origin)) {
+    if (origin && isAllowedOrigin(origin)) {
       headers.set('Access-Control-Allow-Origin', origin);
       headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
       headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE');

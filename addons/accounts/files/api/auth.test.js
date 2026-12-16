@@ -18,7 +18,7 @@ function sign({ claims = {}, issuer = ISSUER, expires = '1m', key = privateKey }
 
 function check(authorization) {
   const request = new Request(`${ORIGIN}/api/me`, { headers: authorization ? { Authorization: authorization } : {} });
-  return authenticate(request, PUBLISHABLE_KEY, [ORIGIN], publicKey);
+  return authenticate(request, PUBLISHABLE_KEY, (origin) => origin === ORIGIN, publicKey);
 }
 
 test('accepts a valid token', async () => {

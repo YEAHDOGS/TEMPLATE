@@ -22,11 +22,11 @@ export function clerkIssuer(publishableKey) {
  * cookie, so another site can't make a signed-in browser act here.
  * @param {Request} request
  * @param {string} publishableKey
- * @param {string[]} allowedOrigins Origins whose tokens are accepted.
+ * @param {(origin: string) => boolean} isAllowedOrigin Whether tokens made for this origin count.
  * @param {Parameters<typeof jwtVerify>[1]} [keys] Public keys; fetched from Clerk unless given.
  * @returns {Promise<{ userId: string, sessionId: string } | null>}
  */
-export async function authenticate(request, publishableKey, allowedOrigins, keys) {
+export async function authenticate(request, publishableKey, isAllowedOrigin, keys) {
   const token = request.headers.get('Authorization')?.match(BEARER_TOKEN)?.[1];
   if (!token) return null;
   const issuer = clerkIssuer(publishableKey);
@@ -38,7 +38,7 @@ export async function authenticate(request, publishableKey, allowedOrigins, keys
       clockTolerance: CLOCK_TOLERANCE_S,
       requiredClaims: ['sub', 'sid', 'exp'],
     });
-    if (payload.azp && !allowedOrigins.includes(String(payload.azp))) return null;
+    if (payload.azp && !isAllowedOrigin(String(payload.azp))) return null;
     if (payload.sts === SESSION_PENDING) return null;
     return { userId: String(payload.sub), sessionId: String(payload.sid) };
   } catch (error) {

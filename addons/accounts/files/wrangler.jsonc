@@ -1,0 +1,38 @@
+{
+  // One Worker serves the built app and its API. The top level is production; dev and staging are separate Workers with
+  // separate databases. Branch previews are copies of dev and share its test data. `npm run dev` runs dev on this
+  // computer with a local database. Databases are found by name and created on first deploy, so no IDs go here.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "__APP_CFNAME__",
+  "main": "api/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true },
+  "vars": { "ENVIRONMENT": "production" },
+  "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-production", "migrations_dir": "api/migrations" }],
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__1", "simple": { "limit": 100, "period": 60 } }],
+  "env": {
+    "dev": {
+      "name": "__APP_CFNAME__-dev",
+      "vars": { "ENVIRONMENT": "development" },
+      "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-dev", "migrations_dir": "api/migrations" }],
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__2", "simple": { "limit": 100, "period": 60 } }],
+      // Previews inherit nothing: repeat every binding added above here. scripts/cloud.js fills in the database ID.
+      "previews": {
+        "vars": { "ENVIRONMENT": "development" },
+        "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-dev", "database_id": "FILLED_IN_ON_DEPLOY" }],
+        "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__2", "simple": { "limit": 100, "period": 60 } }]
+      }
+    },
+    "staging": {
+      "name": "__APP_CFNAME__-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-staging", "migrations_dir": "api/migrations" }],
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__3", "simple": { "limit": 100, "period": 60 } }]
+    }
+  }
+}

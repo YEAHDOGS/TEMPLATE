@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 
 const ROOT = import.meta.dirname;
 const ADDONS_DIR = join(ROOT, 'addons');
-const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons'];
+const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons', '.github/workflows/check-template.yml'];
 const PLATFORMS = [
   { label: 'Web', value: 'web' },
   { label: 'Android', value: 'android' },
@@ -18,12 +18,23 @@ const PLATFORMS = [
   { label: 'Linux', value: 'linux' },
 ];
 const DEFAULT_PLATFORMS = ['web'];
+// Every branch gets a preview whatever is picked here.
+const ENVIRONMENT_SETS = [
+  { environments: ['production'], summary: 'Production only: master goes live' },
+  { environments: ['staging', 'production'], summary: 'Staging and production: master goes to staging, and you release it to production' },
+  { environments: ['dev', 'production'], summary: 'Dev and production: one fixed address also shows the newest push' },
+  { environments: ['dev', 'staging', 'production'], summary: 'Dev, staging and production' },
+];
 const VISIBILITIES = ['private', 'public'];
 const PR_MODE = 'pr';
 const APP_ID_PREFIX = 'net.dogs.';
 const DEFAULT_CLOUDFLARE_NAME = 'dogs-app';
+// Leaves room for the branch name in a preview's address.
+const MAX_CLOUDFLARE_NAME = 36;
 // Set this once on your machine and every new app joins the same Clerk app, so people have one DOGS account.
 const SHARED_CLERK_KEY = process.env.DOGS_CLERK_PUBLISHABLE_KEY ?? '';
+// Set these once too, and every new app's previews and deploys work from its first push.
+const HAS_CLOUDFLARE_KEYS = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID);
 const NPM_INSTALL = 'npm install --no-audit --no-fund';
 
 async function main() {
@@ -60,6 +71,8 @@ async function main() {
   const hasAccounts = await confirm('Does it need accounts or saved data? (Clerk sign-in, an API and a database)', true);
   const clerkKey = hasAccounts ? await ask(`Clerk publishable key ${COLOR.dim}(blank makes a new development Clerk app)${COLOR.reset}`, SHARED_CLERK_KEY) : '';
 
+  const { environments } = await choose('Cloudflare environments (every branch also gets its own preview address)', ENVIRONMENT_SETS, (set) => set.summary);
+
   const gitMode = await choose('Git mode for AI agents (change it any time with `npm run git:mode`)', GIT_MODES, (mode) => `${mode.label}: ${COLOR.dim}${mode.summary}${COLOR.reset}`);
 
   const statements = [];
@@ -80,14 +93,15 @@ async function main() {
     const owner = await choose('Where', owners, (option) => option);
     target = { repository: `${owner}/${name}`, visibility: await choose('Visibility', VISIBILITIES, (option) => option) };
   }
+  const connects = Boolean(publish && HAS_CLOUDFLARE_KEYS && (await confirm('Let its GitHub Actions deploy with the Cloudflare key on this computer?', true)));
   closePrompts();
 
   const identifier = APP_ID_PREFIX + name.replace(/[^a-z0-9]/g, '').replace(/^(?=\d|$)/, 'app');
   const app = {
-    name, title, description, platforms, native, hasAccounts, statements, dataUrl,
+    name, title, description, platforms, native, environments, hasAccounts, statements, dataUrl,
     values: {
       __APP_NAME__: name,
-      __APP_CFNAME__: name.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || DEFAULT_CLOUDFLARE_NAME,
+      __APP_CFNAME__: name.replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').slice(0, MAX_CLOUDFLARE_NAME).replace(/-+$/, '') || DEFAULT_CLOUDFLARE_NAME,
       __APP_TITLE__: title,
       __APP_DESCRIPTION__: description,
       __APP_ID__: identifier,
@@ -100,6 +114,9 @@ async function main() {
   writePageMeta(app);
   writeDocs(app, (text) => setGitMode(text, gitMode));
   if (hasAccounts) await connectClerk(clerkKey, native.length > 0, note);
+  const { HOW_TO_CONNECT, localCredentials, recordAddress, shareCredentials } = await import('./scripts/cloud.js');
+  const keys = connects ? localCredentials() : null;
+  if (keys) await recordAddress(keys).catch((error) => note(error.message));
   SETUP_PATHS.forEach((path) => rmSync(join(ROOT, path), { recursive: true, force: true }));
   // The template's lockfile doesn't cover the add-ons; installing writes the app's own, which CI needs.
   rmSync(join(ROOT, 'package-lock.json'), { force: true });
@@ -110,11 +127,13 @@ async function main() {
 
   if (!commitApp(title)) note('Git could not commit the app; commit it yourself.');
   else if (publish) {
-    const problem = publishApp(target);
+    // The keys have to be on GitHub before the push that uses them.
+    const problem = publishApp(target, () => keys && shareCredentials(keys));
     if (problem) note(problem);
     else if (gitMode.id === PR_MODE) spawnSync(process.execPath, ['scripts/git-mode.js', PR_MODE], { cwd: ROOT, stdio: 'inherit' });
   }
 
+  if (!keys) console.log(`\n${COLOR.yellow}One step left for previews and deploys.${COLOR.reset} ${HOW_TO_CONNECT}`);
   console.log(`\n${COLOR.green}${title} is ready.${COLOR.reset}`);
   console.log(`  npm run dev${native.length ? '         in the browser\n  npm run tauri:dev   in the desktop app' : ''}\n`);
 }

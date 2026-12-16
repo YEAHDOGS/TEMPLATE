@@ -1,5 +1,5 @@
 // Points this app at a Clerk app. Setup uses it; run it again when the real Clerk app exists.
-//   npm run clerk -- key <pk_test_...>               development and staging (and production until it has its own)
+//   npm run clerk -- key <pk_test_...>               development, previews and staging (and production until it has its own)
 //   npm run clerk -- key <pk_live_...>               production
 //   npm run clerk -- native                          lets the native apps sign in; reads CLERK_SECRET_KEY
 // The secret key is used from this machine only and is never saved in the repo.
@@ -19,6 +19,8 @@ const DEV_ORIGIN = 'http://localhost:5173';
 const NATIVE_ORIGINS = ['tauri://localhost', 'http://tauri.localhost'];
 const CAPTCHA_ORIGIN = 'https://challenges.cloudflare.com';
 const CALLBACK_PATH = '://auth/';
+// The preview copy of the app has its own identifier (scripts/mark-preview.js). It only ever uses the development Clerk.
+const PREVIEW_SUFFIX = '.preview';
 
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
@@ -75,13 +77,15 @@ export async function createDevApp() {
  * @param {string} secretKey
  */
 export async function allowNative(secretKey) {
-  const callback = `${readJson(TAURI_CONFIG_PATH).identifier}${CALLBACK_PATH}`;
+  const { identifier } = readJson(TAURI_CONFIG_PATH);
   const instance = await clerkApi('GET', '/instance', secretKey);
-  const devOrigins = instance.environment_type === 'development' ? [DEV_ORIGIN] : [];
+  const isDevelopment = instance.environment_type === 'development';
+  const devOrigins = isDevelopment ? [DEV_ORIGIN] : [];
+  const callbacks = [identifier, ...(isDevelopment ? [identifier + PREVIEW_SUFFIX] : [])].map((scheme) => scheme + CALLBACK_PATH);
   await clerkApi('PATCH', '/instance', secretKey, { allowed_origins: [...new Set([...(instance.allowed_origins ?? []), ...devOrigins, ...NATIVE_ORIGINS])] });
   const redirects = await clerkApi('GET', '/redirect_urls', secretKey);
   const known = (Array.isArray(redirects) ? redirects : redirects.data).map((redirect) => redirect.url);
-  if (!known.includes(callback)) await clerkApi('POST', '/redirect_urls', secretKey, { url: callback });
+  for (const url of callbacks.filter((callback) => !known.includes(callback))) await clerkApi('POST', '/redirect_urls', secretKey, { url });
 }
 
 async function main([command, key]) {

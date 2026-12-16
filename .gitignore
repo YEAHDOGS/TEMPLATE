@@ -1,8 +1,5 @@
 TODO.md
 
-
-
-
 # Logs
 logs
 *.log
@@ -17,6 +14,7 @@ dist
 dist-ssr
 *.local
 .wrangler/
+wrangler.preview.jsonc
 
 # Tauri native build output
 src/tauri/target/

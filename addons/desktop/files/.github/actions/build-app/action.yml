@@ -1,0 +1,149 @@
+name: Build the app for one platform
+description: Builds on the current runner and leaves the files people install in out/.
+# Signing is read from the environment (see build-apps.yml). Everything still builds without it.
+
+inputs:
+  platform:
+    description: windows, macos, linux, android or ios
+    required: true
+  channel:
+    description: preview (one small build that installs next to the released app) or release
+    required: true
+  name:
+    description: The preview's name
+    default: ''
+  url:
+    description: The address of the preview's API
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        cache: npm
+    - shell: bash
+      run: npm ci --ignore-scripts --no-audit --no-fund
+    - uses: dtolnay/rust-toolchain@stable
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: src/tauri
+        shared-key: ${{ inputs.platform }}-${{ inputs.channel }}
+
+    - name: Prepare
+      shell: bash
+      env:
+        CHANNEL: ${{ inputs.channel }}
+        NAME: ${{ inputs.name }}
+        URL: ${{ inputs.url }}
+      run: |
+        mkdir -p out
+        if [ "$CHANNEL" = preview ]; then
+          node scripts/mark-preview.js "$NAME"
+          echo "VITE_API_URL=$URL" >> "$GITHUB_ENV"
+        elif [ -f environments.json ] && [ -z "$(node -p 'require("./environments.json").production.apiUrl')" ]; then
+          echo "::error::Set production.apiUrl in environments.json first: released apps call that address."
+          exit 1
+        fi
+
+    - name: Windows
+      if: inputs.platform == 'windows'
+      shell: bash
+      env:
+        BUNDLES: ${{ inputs.channel == 'preview' && 'nsis' || 'nsis,msi' }}
+      run: |
+        npx tauri build --bundles "$BUNDLES"
+        find src/tauri/target/release/bundle -name '*.exe' -o -name '*.msi' | while read -r file; do cp "$file" out/; done
+
+    - name: macOS
+      if: inputs.platform == 'macos'
+      shell: bash
+      env:
+        # Previews are for Apple silicon only, which halves the build.
+        TARGET: ${{ inputs.channel == 'preview' && 'aarch64-apple-darwin' || 'universal-apple-darwin' }}
+      run: |
+        rustup target add aarch64-apple-darwin x86_64-apple-darwin
+        # Set but empty, these would make Tauri try to sign with nothing.
+        for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+          [ -n "${!name}" ] || unset "$name"
+        done
+        npx tauri build --target "$TARGET" --bundles dmg
+        cp src/tauri/target/"$TARGET"/release/bundle/dmg/*.dmg out/
+
+    - name: Linux
+      if: inputs.platform == 'linux'
+      shell: bash
+      env:
+        BUNDLES: ${{ inputs.channel == 'preview' && 'appimage' || 'deb,rpm,appimage' }}
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xdg-utils
+        npx tauri build --bundles "$BUNDLES"
+        find src/tauri/target/release/bundle -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} out/ \;
+
+    - uses: actions/setup-java@v5
+      if: inputs.platform == 'android'
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Android
+      if: inputs.platform == 'android'
+      shell: bash
+      env:
+        # Previews are for phones made since about 2017, which makes the download four times smaller.
+        TARGETS: ${{ inputs.channel == 'preview' && '--target aarch64' || '' }}
+      run: |
+        rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+        export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+        npx tauri android init
+        npm run tauri:icon
+        # shellcheck disable=SC2086 # An empty TARGETS means all of them.
+        npx tauri android build --apk $TARGETS
+        # Previews share a public key, so each one installs over the last. Releases need the app's own key.
+        keystore=src/tauri/preview.keystore
+        password=preview
+        if [ "${{ inputs.channel }}" = release ] && [ -n "$ANDROID_KEYSTORE" ]; then
+          keystore="$RUNNER_TEMP/release.jks"
+          password="$ANDROID_KEYSTORE_PASSWORD"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+        elif [ "${{ inputs.channel }}" = release ]; then
+          echo "::warning::No ANDROID_KEYSTORE secret: this APK is signed with the public preview key, for testing only."
+        fi
+        export KEYSTORE_PASSWORD="$password"
+        tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+        find src/tauri/gen/android -name '*-release-unsigned.apk' | while read -r apk; do
+          "$tools/zipalign" -f -p 4 "$apk" "$apk.aligned"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:KEYSTORE_PASSWORD --out "out/$(basename "${apk%-unsigned.apk}").apk" "$apk.aligned"
+        done
+        rm -f out/*.idsig
+
+    - name: iOS
+      if: inputs.platform == 'ios'
+      shell: bash
+      run: |
+        rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+        npx tauri ios init
+        npm run tauri:icon
+        if [ "${{ inputs.channel }}" = release ] && [ -n "$APPLE_API_PRIVATE_KEY" ]; then
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
+          npx tauri ios build --export-method app-store-connect
+          find src/tauri/gen/apple/build -name '*.ipa' -exec cp {} out/ \;
+        else
+          for name in APPLE_API_ISSUER APPLE_API_KEY APPLE_DEVELOPMENT_TEAM APPLE_CERTIFICATE; do [ -n "${!name}" ] || unset "$name"; done
+          npx tauri ios build --target aarch64-sim
+          app=$(find src/tauri/gen/apple/build -name '*.app' -maxdepth 3 | head -1)
+          ditto -c -k --keepParent "$app" out/ios-simulator.zip
+        fi
+
+    - name: Give previews names that never change, so their links don't either
+      if: inputs.channel == 'preview'
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+      run: |
+        file=$(find out -type f | head -1)
+        case "$PLATFORM" in ios) name=ios-simulator ;; *) name=$PLATFORM ;; esac
+        [ "$file" = "out/$name.${file##*.}" ] || mv "$file" "out/$name.${file##*.}"
+        ls -la out

@@ -1,0 +1,64 @@
+name: Deploy
+
+# Every push is tested, built and put online:
+#   a branch   its own preview address, and the dev address when dev is on
+#   master     staging when it is on, otherwise production
+# Run by hand on master, it releases to production. The rules live in scripts/cloud.js.
+# Without the Cloudflare secrets (`npm run cloud -- connect`) this only tests and builds.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != 'master' }}
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      name: ${{ steps.cloud.outputs.name }}
+      url: ${{ steps.cloud.outputs.url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test --if-present
+      - id: cloud
+        run: node scripts/cloud.js ci
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Link the address on the commit and its pull request
+        if: steps.cloud.outputs.url
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDRESS: ${{ steps.cloud.outputs.url }}
+          LABEL: ${{ steps.cloud.outputs.label }}
+        run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state=success -f context="Open the $LABEL" -f description="Live on Cloudflare" -f target_url="$ADDRESS"
+
+  # setup:native
+  # A branch's apps for phones and computers, built against that branch's own preview.
+  apps:
+    needs: web
+    if: github.ref_name != 'master'
+    permissions:
+      contents: write
+      statuses: write
+    uses: ./.github/workflows/build-apps.yml
+    with:
+      channel: preview
+      name: ${{ needs.web.outputs.name }}
+      url: ${{ needs.web.outputs.url }}
+    secrets: inherit
+  # /setup:native

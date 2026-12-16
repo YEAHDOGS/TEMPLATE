@@ -1,0 +1,89 @@
+name: Check template
+
+# Makes real apps from this branch with the real setup, and builds them. Setup deletes this file from the apps.
+#   site  a web app without accounts
+#   full  every platform, with accounts: also built as an installable preview on each one
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Answers to start.js, one per line: turn this clone into an app, package name, title, description, platforms,
+  # accounts, [a well-formed Clerk key for an app that doesn't exist], environments, Git mode, AGENTS details.
+  SITE: 'y|check-site|Check: "Site"|A site made by the template check.|1|n|1|1|n'
+  FULL: 'y|check-full|Check: "Full"|An app made by the template check.|7|y|pk_test_Y2xlcmsuZXhhbXBsZS5jb20k|4|1|n'
+
+jobs:
+  web:
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [SITE, FULL]
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build the template itself
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      - name: Make an app
+        env:
+          ANSWERS: ${{ matrix.app == 'SITE' && env.SITE || env.FULL }}
+        run: tr '|' '\n' <<< "$ANSWERS" | node start.js
+      - run: npm test --if-present
+      - run: node scripts/cloud.js ci
+      - name: Check the Cloudflare config
+        run: |
+          npx --yes wrangler@4 deploy --dry-run --env=
+          npx --yes wrangler@4 deploy --dry-run --env=dev
+          npx --yes wrangler@4 deploy --dry-run --env=staging
+
+  native:
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: windows, os: windows-latest }
+          - { platform: macos, os: macos-15 }
+          - { platform: linux, os: ubuntu-24.04 }
+          - { platform: android, os: ubuntu-24.04 }
+          - { platform: ios, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Make an app
+        shell: bash
+        run: tr '|' '\n' <<< "$FULL" | node start.js
+      - uses: ./.github/actions/build-app
+        with:
+          platform: ${{ matrix.platform }}
+          channel: preview
+          name: ${{ github.ref_name }}
+          url: https://example.com
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7

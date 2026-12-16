@@ -7,34 +7,38 @@ Rules for every AI agent working in this repository.
 - **Name**: DOGS Template (`YEAHDOGS/TEMPLATE`)
 - **What it is**: The base every DOGS app is created from. `start.js` asks what the app is, writes only what it needs, then installs, commits and publishes it.
 - Keep `start.js`, the `start.*` launchers and `addons/` working whenever the template changes. After a change, generate a web app without accounts and an all-platform app with accounts, and build both.
-- **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1, R2 and Pages, and Tauri 2. No ORM. No TS.
+- **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1 and R2, and Tauri 2. No ORM. No TS.
 <!-- /setup:project -->
 
 ## Cloudflare environments
-- The architecture is Cloudflare serverless. Choose the deployment target by what the app needs:
-  - **No data and no logins**: deploy the static build to Cloudflare Pages. No Worker, D1 or R2.
-  - **Data or logins**: serve the app from Cloudflare Workers, with an API that connects to D1, R2 and other bindings. The web and native clients reach data only through that API.
-- Use Cloudflare Workers and D1 for serverless logic and relational data, with R2 for object storage when needed. Use Cloudflare bindings and D1 APIs directly. Stay inside the free tier, cache responses, lazy load, and cache data locally so each visitor makes as few requests as possible but cache smart so that a changed R2 file is recognizable and responsible as soon as possible.
-- Server code lives in `api/`: routes in `api/worker.js`, sign-in checks in `api/auth.js`, SQL migrations in `api/migrations/`, Wrangler config in `api/wrangler.jsonc`. The optional Tauri shell lives in `src/tauri/`.
-- Database changes require versioned SQL migrations. SQL migrations are the source of truth; do not duplicate database schemas in application code.
-- Environments depend on the deployment target, and each one is isolated:
-  - **Static Pages apps** have two environments and optional staging environment:
-    - **Local**: `npm run dev`, or `npm run build` and `npx vite preview` to check the production build.
-    - **Production**: Cloudflare Pages serves the static build. GitHub Actions deploys only from `master`; other branches are not deployed.
-  - **Data apps on Workers** have three environments:
-    - **Local**: `npm run dev` runs the database, the Worker API and Vite together. D1 uses a local SQLite database under `api/.wrangler/state/`; this data is machine-local and must never be committed or connected to production.
-    - **Staging / Preview**: a staging Worker environment whose Cloudflare Worker preview URLs serve each branch push and same-repository pull request. It is bound to a dedicated staging D1 database (and staging R2 bucket when used) holding only synthetic test data. Fork pull requests cannot access deployment secrets and are not deployed.
-    - **Production**: the production Worker serves live users with the production D1 database and R2 buckets. GitHub Actions deploys production only from `master`.
-- Never point local or staging at the production D1 database. Keep staging and production bindings separate in Wrangler configuration. Databases are found by name, so no IDs are written there.
-- All Worker previews share staging D1. Keep migrations additive and backward compatible, use unique timestamped migration names, and never reset or destructively seed the shared staging database from a preview.
-- Native apps call the same Cloudflare APIs as the web app. Never connect a client app directly to D1 or embed Cloudflare credentials in browser code, Vite `VITE_*` variables, or native bundles.
+- Everything runs on Cloudflare Workers. Cloudflare Pages is being folded into Workers, so no app uses it.
+  - **No data and no logins**: the built app is served as static files. No server code, D1 or R2.
+  - **Data or logins**: the same Worker also runs an API that connects to D1, R2 and other bindings. The web and native clients reach data only through that API.
+- Use Cloudflare bindings and D1 APIs directly, with R2 for object storage when needed. Stay inside the free tier, cache responses, lazy load, and cache data locally so each visitor makes as few requests as possible, but cache smart: a changed R2 file must be noticed right away.
+- Server code lives in `api/`: routes in `api/worker.js`, sign-in checks in `api/auth.js`, SQL migrations in `api/migrations/`. Wrangler is configured in `wrangler.jsonc`, and `scripts/cloud.js` (`npm run cloud`) does every deploy. The optional Tauri shell lives in `src/tauri/`.
+- **At most three environments**, each with its own Worker and database. `package.json` lists the ones in use under `environments`:
+  - **`production`**, always: live users and real data. Deployed only from `master`.
+  - **`staging`**, optional: every push to `master` goes there first, and the owner releases to production by running the Deploy workflow.
+  - **`dev`**, optional: one fixed address that always shows the newest push to any branch.
+- **Local** is `npm run dev`: the API, a database file under `.wrangler/state/`, and Vite together. That data is never committed or connected to anything.
+- **Previews are not an environment, and they are always on.** Every push to a branch gets its own address through Cloudflare Workers Previews, using dev's test data, plus app downloads for each native target connected to that address.
+- **A feature isn't done until a person can open it.** Push the branch, wait for its Deploy run to pass, open the preview yourself, and give the owner the links: the web preview, and the downloads page when the app has native targets. If the repo isn't connected to Cloudflare, say so and point to `npm run cloud -- connect`.
+- Never let dev, staging or previews use production's data. Previews inherit no settings: every binding added to `wrangler.jsonc` goes in the top level, `env.dev`, `env.dev.previews` and `env.staging`, each with its own resource. Cron triggers and queue consumers don't run in previews; check those on dev.
+- Database changes are SQL migrations, the only source of the schema; never repeat it in application code. Every branch shares dev's database, so keep migrations additive and backward compatible, name them with unique timestamps, and never reset that database from a branch. A destructive production migration needs a tested recovery plan and a backup.
+- Native apps call the same API as the web app. Never connect a client directly to D1 or embed Cloudflare credentials in browser code, Vite `VITE_*` variables, or native bundles.
 - Every Worker route needs a signed-in user unless it is marked `open`. Authorize access to each record by the token's user ID, never by an ID the client sends. Validate input on the server, and bound query sizes. Cache public reads and rate-limit expensive or write operations to protect Cloudflare quotas.
 - Test CORS from each shipped Tauri WebView origin. Allow only the app's web and native origins; do not use wildcard origins for credentialed requests.
-- Store secrets in Cloudflare Worker secrets or GitHub Actions secrets, use least-privilege API tokens, and never commit credentials. Preview builds must not receive production secrets.
-- SQL migration files are the only database schema source. Apply them to local D1 while developing and to staging before production. Test migrations against staging before promoting them. Destructive production migrations require a tested recovery plan and explicit backup plan.
+- Store secrets in Cloudflare Worker secrets or GitHub Actions secrets, use least-privilege API tokens, and never commit credentials. Previews must not receive production secrets.
 - Keep dependencies current at stable releases when changing them. Prefer small, maintained packages and avoid unnecessary dependencies.
-- Deployments use GitHub Actions (`.github/workflows/deploy.yml`). Static Pages apps deploy only `master`, straight to production. Data apps upload a Worker preview against staging for every branch, and deploy production only from `master`. Test Worker previews before merging.
-- Native release artifacts use the manually triggered GitHub Actions workflow. The generated app may target any selection of Web, Android, iOS, macOS, Windows, and Linux. Keep each selected target buildable without requiring unselected targets.
+
+## Accounts and sessions (Clerk)
+- **Clerk is the only sign-in provider, in every DOGS app and on every platform.** Never add another one (Better Auth, Auth.js, Firebase, Supabase, home-made passwords), and never swap it out without the owner saying so. An app that starts without accounts uses Clerk the day it needs them.
+- Every DOGS app should use the same Clerk app, so a person has one DOGS account. Apps on subdomains of its domain share the sign-in itself; native apps sign in once per device.
+- `src/lib/session.svelte.js` is the only code that talks to Clerk, and the only place that knows who is signed in. Everything else reads `session.user` and `session.status`, and calls the API through `api()` in `src/lib/api.js`. Never keep a second copy of the user or read Clerk's cookies or tokens yourself.
+- `session.user` is for display. What a person may see or change is decided in the API, from the signed token.
+- Visitors who never signed in must not download anything from Clerk. Returning users must be on screen at first paint, and stay there offline.
+- Clerk's secret key belongs to nobody but the owner's own machine: `npm run clerk` reads it for one command. The app and the API work without it.
+- Test sign-in changes on the web and in a native window, including Google or another provider that opens the system browser.
 
 ## Privacy
 Never write the owner's name, pseudonym, alias, or any personal information anywhere in the repo: code, comments, commits, docs. The company name DOGS is fine everywhere.
@@ -45,7 +49,7 @@ Never write the owner's name, pseudonym, alias, or any personal information anyw
 - **Git mode: Greenfield.** No customers and no money yet, so version control stays out of the way.
 - Work on one branch per task, named `[agent]-[month]-[feature-name]`: your agent name in lowercase, the two-digit month, and a short kebab-case feature name. Example: `claude-10-tauri-shell`. Start it from an up-to-date `master` unless told to build on another branch.
 - Commit to the branch as you go, in small, described steps.
-- When the task is verified, rebase the branch onto the latest `master`, fast-forward `master` to it and push `master`. No pull request is needed. With no remote yet, update local `master` and say so.
+- When the task is verified, push the branch, so it gets a preview the owner can open. Then rebase it onto the latest `master`, fast-forward `master` to it and push `master`. No pull request is needed. With no remote yet, update local `master` and say so.
 - If the branch changes more than 1000 lines (added plus deleted, lockfiles excluded: `git diff --shortstat master...HEAD -- . ":(exclude)package-lock.json" ":(exclude)*.lock"`), push the branch and open a pull request into `master` instead. Merge it only after the owner approves it.
 - An explicit instruction from the owner overrides the 1000-line rule either way.
 - Never force-push `master` or rewrite its history.

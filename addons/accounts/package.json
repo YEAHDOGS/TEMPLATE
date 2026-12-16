@@ -3,10 +3,7 @@
     "dev": "node scripts/dev.js",
     "test": "node --test api/",
     "clerk": "node scripts/clerk.js",
-    "db:new": "wrangler --cwd api d1 migrations create DB",
-    "cloud:setup": "npm run build && npm run cloud:staging && npm run cloud:production",
-    "cloud:staging": "wrangler --cwd api deploy --env staging && wrangler --cwd api d1 migrations apply DB --remote --env staging",
-    "cloud:production": "wrangler --cwd api deploy --env production && wrangler --cwd api d1 migrations apply DB --remote --env production"
+    "db:new": "wrangler d1 migrations create DB"
   },
   "devDependencies": {
     "wrangler": "^4.173.1"
