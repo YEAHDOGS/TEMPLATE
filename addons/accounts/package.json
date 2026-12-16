@@ -1,7 +1,7 @@
 {
   "scripts": {
     "dev": "node scripts/dev.js",
-    "test": "node --test api/",
+    "test": "node --test \"api/**/*.test.js\"",
     "clerk": "node scripts/clerk.js",
     "db:new": "wrangler d1 migrations create DB"
   },
