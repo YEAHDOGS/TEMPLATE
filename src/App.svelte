@@ -46,12 +46,13 @@
     <!-- setup:account-button -->
   </header>
 
-  <!-- CENTER BODY (Fits strictly inside viewport bounds) -->
+  <!-- CENTER BODY: centered by the auto margins of its first and last child, so on screens too small for all of it
+       nothing is cut off at the top and the rest scrolls into view. -->
   <div
-    class="w-full mx-auto {APP_MAX_WIDTH} flex-1 flex flex-col justify-center gap-6 sm:gap-8 lg:gap-12 short:gap-3 my-4 short:my-2 overflow-hidden"
+    class="w-full mx-auto {APP_MAX_WIDTH} flex-1 min-h-0 flex flex-col gap-6 sm:gap-8 lg:gap-12 short:gap-3 my-4 short:my-2 overflow-x-hidden overflow-y-auto"
   >
     <!-- HERO MATRIX GRID -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 short:grid-cols-1 gap-6 lg:gap-12 items-center">
+    <div class="mt-auto grid grid-cols-1 sm:grid-cols-2 short:grid-cols-1 gap-6 lg:gap-12 items-center">
       <!-- Left: Text Branding & Header -->
       <div
         class="flex flex-col gap-3.5 text-center sm:text-left justify-center order-2 sm:order-1"
@@ -90,7 +91,7 @@
     </div>
 
     <!-- FEATURES CARD GRID SECTION -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
+    <div class="mb-auto grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 lg:gap-6">
       <div class={CARD_CLASS}>
         <h3 class={CARD_TITLE_CLASS}>Lucide Icons</h3>
         <p class={CARD_DESC_CLASS}>

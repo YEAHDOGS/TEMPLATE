@@ -18,6 +18,8 @@ const LIVE_PREFIX = 'pk_live_';
 const DEV_ORIGIN = 'http://localhost:5173';
 const NATIVE_ORIGINS = ['tauri://localhost', 'http://tauri.localhost'];
 const CAPTCHA_ORIGIN = 'https://challenges.cloudflare.com';
+// Clerk's own bot protection, loaded by its sign-in screens.
+const PROTECT_ORIGIN = 'https://*.protect.clerk.com';
 const CALLBACK_PATH = '://auth/';
 // The preview copy of the app has its own identifier (scripts/mark-preview.js). It only ever uses the development Clerk.
 const PREVIEW_SUFFIX = '.preview';
@@ -46,7 +48,7 @@ export function setKey(key) {
   if (!existsSync(TAURI_CONFIG_PATH)) return;
   const config = readJson(TAURI_CONFIG_PATH);
   const clerkOrigins = Object.values(environments).map((environment) => `https://${atob(environment.clerkPublishableKey.split('_')[2]).replace(/\$$/, '')}`);
-  config.app.security.csp['script-src'] = ["'self'", ...new Set(clerkOrigins), CAPTCHA_ORIGIN];
+  config.app.security.csp['script-src'] = ["'self'", ...new Set(clerkOrigins), PROTECT_ORIGIN, CAPTCHA_ORIGIN];
   config.app.security.csp['frame-src'] = [CAPTCHA_ORIGIN];
   writeJson(TAURI_CONFIG_PATH, config);
 }
