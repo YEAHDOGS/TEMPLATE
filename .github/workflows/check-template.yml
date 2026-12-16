@@ -5,13 +5,19 @@ name: Check template
 #   full  every platform, with accounts: also built as an installable preview on each one
 on:
   push:
-    branches: ['**']
+    # The weekly update checks its own branch.
+    branches: ['**', '!weekly-update']
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ inputs.ref || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -34,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
@@ -67,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:

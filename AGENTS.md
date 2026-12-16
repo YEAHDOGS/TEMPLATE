@@ -8,6 +8,7 @@ Rules for every AI agent working in this repository.
 - **What it is**: The base every DOGS app is created from. `start.js` asks what the app is, writes only what it needs, then installs, commits and publishes it.
 - Keep `start.js`, the `start.*` launchers and `addons/` working whenever the template changes. After a change, generate a web app without accounts and an all-platform app with accounts, and build both.
 - **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1, R2 and Pages, and Tauri 2. No ORM. No TS.
+- **Updates**: `.github/workflows/weekly-update.yml` moves every dependency to its newest version each Monday, and master only gets it if apps still build on every platform. When it opens an issue, fix that before other work.
 - **Demo**: `template.dogs.red`, the landing page on Cloudflare Pages. Strictly static: never give it sign-in, an API or a database.
 <!-- /setup:project -->
 

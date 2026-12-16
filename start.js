@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 
 const ROOT = import.meta.dirname;
 const ADDONS_DIR = join(ROOT, 'addons');
-const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons', '.github/workflows/check-template.yml'];
+const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons', '.github/workflows/check-template.yml', '.github/workflows/weekly-update.yml'];
 const PLATFORMS = [
   { label: 'Web', value: 'web' },
   { label: 'Android', value: 'android' },

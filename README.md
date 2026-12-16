@@ -81,5 +81,6 @@ Each generated app's README covers its own commands and first deploy.
 | `start.js`, `addons/setup/` | Setup: questions, files, Git and GitHub. `start.cmd`, `start.bat`, `start.ps1` and `start.sh` only launch it |
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
 | `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
+| `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency to its newest version and keeps it if everything still builds. `addons/setup/update.js` does the updating; run it by hand any time |
 | `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform |
 | `scripts/`, `wrangler.jsonc`, `.github/workflows/deploy.yml` | The Git mode switch, and Cloudflare deploys, previews and environments. This repo and every app share them |

@@ -1,0 +1,80 @@
+name: Weekly update
+
+# Every Monday: moves every dependency to its newest version, builds real apps with them on every platform, and puts the
+# result on master only if all of it works. Otherwise master stays as it is and an issue says what broke.
+# The UPDATE_KEY secret is this repository's own deploy key: GitHub's built-in token may not change workflow files.
+# Setup deletes this file from the apps.
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-update
+
+env:
+  BRANCH: weekly-update
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.save.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: master
+          ssh-key: ${{ secrets.UPDATE_KEY }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node addons/setup/update.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: save
+        run: |
+          if git diff --quiet; then echo "Everything is already up to date."; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --all --message 'Update every dependency'
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: update
+    if: needs.update.outputs.commit
+    uses: ./.github/workflows/check-template.yml
+    with:
+      ref: ${{ needs.update.outputs.commit }}
+
+  publish:
+    needs: [update, check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.update.outputs.commit }}
+          fetch-depth: 0
+          ssh-key: ${{ secrets.UPDATE_KEY }}
+      - run: |
+          git push origin HEAD:refs/heads/master
+          git push origin --delete "$BRANCH"
+
+  report:
+    needs: [update, check, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: The weekly update needs a hand
+        run: |
+          body="A new version broke something, so master was left alone: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
