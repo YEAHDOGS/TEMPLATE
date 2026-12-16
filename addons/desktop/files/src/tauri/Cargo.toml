@@ -13,7 +13,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+# tray-icon is the taskbar icon (src/tray.rs). It stays off until tauri.conf.json has `app.trayIcon`.
+tauri = { version = "2", features = ["tray-icon"] }
 # Tauri writes the plugin settings from tauri.conf.json into the app as JSON.
 serde_json = "1"
 # Opens links outside the app: web links, and sign-in pages that refuse to run inside a webview (Google, Apple).

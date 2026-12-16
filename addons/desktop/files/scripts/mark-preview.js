@@ -14,6 +14,7 @@ config.productName += NAME_SUFFIX;
 config.identifier += IDENTIFIER_SUFFIX;
 config.build.beforeBuildCommand = BUILD_COMMAND;
 config.app.windows[0].title += process.argv[2] ? ` (${process.argv[2]})` : NAME_SUFFIX;
+if (config.app.trayIcon) config.app.trayIcon.tooltip += NAME_SUFFIX;
 const links = config.plugins['deep-link'];
 links.desktop.schemes = [config.identifier];
 links.mobile[0].scheme = [config.identifier];

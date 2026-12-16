@@ -4,6 +4,7 @@
 - Detect the shell with `globalThis.isTauri`, and keep every feature working in a plain browser. Load Tauri packages with a dynamic import so web visitors never download them.
 - The window's content security policy is in `src/tauri/tauri.conf.json`. Keep `script-src` to the app itself and Clerk: the native session token is in webview storage, so a foreign script could read it.
 - `src/tauri/capabilities/default.json` lists what the window may ask the device for. Add a permission only when a feature needs it.
+- The taskbar icon is on only while `app.trayIcon` is in `src/tauri/tauri.conf.json`. Its pop-up is `src/Tray.svelte`, a page of its own (`tray.html`, 320×180) that only desktop builds include; `src/tauri/src/tray.rs` opens it. The pop-up may call the app's own Rust commands and nothing else on the device.
 - The app identifier is also its link scheme and its Clerk callback. Never change it after release.
 - `.github/workflows/build-apps.yml` builds every target, each on its own runner: a preview for each branch push, and a draft release when run by hand. Both use `.github/actions/build-app`. Keep each target buildable without the others.
 - Previews install as a separate app: `scripts/mark-preview.js` adds `.preview` to the identifier. `src/tauri/preview.keystore` is a public test key on purpose; never sign a release with it.

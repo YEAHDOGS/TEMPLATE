@@ -1,6 +1,6 @@
 # TEMPLATE
 
-Demo: [template.dogs.red](https://template.dogs.red)
+Demo: [template.dogs.red](https://template.dogs.red), and [the same demo as an app](https://github.com/YEAHDOGS/TEMPLATE/releases/tag/preview-master) for Windows, macOS, Linux, Android and iOS. It is static: no accounts, no database.
 
 The base for every DOGS app. One Svelte codebase that runs on the web, Windows, macOS, Linux, Android and iOS, with accounts, an API and a database when the app needs them.
 
@@ -18,6 +18,7 @@ Setup asks a few questions, writes only what the app needs, deletes itself, then
 | Question | What it decides |
 | --- | --- |
 | Target platforms | Web only, or a Tauri 2 app for any mix of Android, iOS, Windows, macOS and Linux |
+| Taskbar icon? | Asked for Windows, macOS and Linux. An icon in the taskbar (the menu bar on a Mac) that opens a small pop-up |
 | Accounts or saved data? | Yes: Clerk sign-in, an API and a D1 database. No: a static site on Cloudflare Pages |
 | Clerk publishable key | Blank makes a development Clerk app on the spot, with a link to claim it |
 | Cloudflare environments | Production always, plus `staging`, `dev` or both. Every branch gets a preview whatever you pick |
@@ -67,7 +68,7 @@ The command rewrites the rules in `AGENTS.md`. On GitHub's free plan only public
 
 - **Accounts**: Clerk on every platform, behind one `session` object. Returning users are on screen at first paint, sessions survive going offline, and visitors who never sign in download nothing from Clerk.
 - **API and data**: one Worker serves the app and `/api/*`. Every route needs a signed-in user unless marked open, and is rate-limited. No Clerk secret to deploy, no database IDs to paste.
-- **Native apps**: Tauri 2 with icons, a strict security policy, one running copy at a time, and links that open the app.
+- **Native apps**: Tauri 2 with icons, a strict security policy, one running copy at a time, links that open the app, and an optional taskbar icon with its own pop-up.
 - **Delivery**: GitHub Actions tests every push, puts every branch online, builds its installers, deploys `master`, and drafts releases.
 
 Each generated app's README covers its own commands and first deploy.
@@ -82,5 +83,5 @@ Each generated app's README covers its own commands and first deploy.
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
 | `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
 | `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency to its newest version and keeps it if everything still builds. `addons/setup/update.js` does the updating; run it by hand any time |
-| `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform |
+| `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform. Also puts the demo app on the Releases page, for `master` and for each branch |
 | `scripts/`, `wrangler.jsonc`, `.github/workflows/deploy.yml` | The Git mode switch, and Cloudflare deploys, previews and environments. This repo and every app share them |

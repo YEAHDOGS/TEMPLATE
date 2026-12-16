@@ -11,6 +11,7 @@
   },
   "app": {
     "windows": [{ "title": "__APP_TITLE__", "width": 1200, "height": 800, "minWidth": 320, "minHeight": 320 }],
+    "trayIcon": { "id": "main", "iconPath": "icons/32x32.png", "tooltip": "__APP_TITLE__", "showMenuOnLeftClick": false },
     "security": {
       "csp": {
         "default-src": ["'self'"],

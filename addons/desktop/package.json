@@ -5,6 +5,9 @@
     "tauri:build": "tauri build",
     "tauri:icon": "tauri icon public/favicon.svg --fit contain"
   },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1"
   }

@@ -2,7 +2,9 @@ name: Check template
 
 # Makes real apps from this branch with the real setup, and builds them. Setup deletes this file from the apps.
 #   site  a web app without accounts
-#   full  every platform, with accounts: also built as an installable preview on each one
+#   full  every platform, with accounts
+#   demo  every platform, without accounts or data, with the taskbar icon: what the template itself looks like. It is
+#         built on each platform, and the installers go on this repository's Releases page for people to try.
 on:
   push:
     # The weekly update checks its own branch.
@@ -22,9 +24,11 @@ concurrency:
 
 env:
   # Answers to start.js, one per line: turn this clone into an app, package name, title, description, platforms,
-  # accounts, [a well-formed Clerk key for an app that doesn't exist], environments, Git mode, AGENTS details.
+  # [taskbar icon, for an app with a desktop target], accounts, [a well-formed Clerk key for an app that doesn't exist], environments, Git mode, AGENTS details.
   SITE: 'y|check-site|Check: "Site"|A site made by the template check.|1|n|1|1|n'
-  FULL: 'y|check-full|Check: "Full"|An app made by the template check.|7|y|pk_test_Y2xlcmsuZXhhbXBsZS5jb20k|4|1|n'
+  FULL: 'y|check-full|Check: "Full"|An app made by the template check.|7|n|y|pk_test_Y2xlcmsuZXhhbXBsZS5jb20k|4|1|n'
+  DEMO: 'y|template|TEMPLATE|The base every DOGS app is made from.|7|y|n|1|1|n'
+  DEMO_ADDRESS: https://template.dogs.red
 
 jobs:
   web:
@@ -81,16 +85,37 @@ jobs:
           node-version: 24
       - name: Make an app
         shell: bash
-        run: tr '|' '\n' <<< "$FULL" | node start.js
+        run: tr '|' '\n' <<< "$DEMO" | node start.js
       - uses: ./.github/actions/build-app
         with:
           platform: ${{ matrix.platform }}
           channel: preview
           name: ${{ github.ref_name }}
-          url: https://example.com
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
           path: out/
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    needs: native
+    # The weekly update only needs to know that everything builds; its push to master publishes.
+    if: ${{ !cancelled() && !inputs.ref }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - id: preview
+        run: node -e "import('./scripts/cloud.js').then(({ previewName }) => console.log('name=' + previewName(process.env.GITHUB_REF_NAME)))" >> "$GITHUB_OUTPUT"
+      - uses: ./addons/desktop/files/.github/actions/publish-preview
+        with:
+          name: ${{ steps.preview.outputs.name }}
+          url: ${{ github.ref_name == 'master' && env.DEMO_ADDRESS || '' }}
+          token: ${{ github.token }}

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
@@ -16,6 +17,10 @@ const NATIVE_SHELL_GLOB = '**/src/tauri/**'
 const API_PROXY = process.env.API_PORT ? { '/api': `http://127.0.0.1:${process.env.API_PORT}` } : undefined
 // The desktop app opens this exact port, so it must not move. In a browser any free port works.
 const IS_FOR_TAURI = Boolean(process.env.TAURI_ENV_PLATFORM)
+// The desktop app's taskbar pop-up is a page of its own. Websites and phone apps don't get it.
+const DESKTOP_PLATFORMS = ['windows', 'darwin', 'linux']
+const POPUP_PAGE = 'tray.html'
+const HAS_POPUP = DESKTOP_PLATFORMS.includes(process.env.TAURI_ENV_PLATFORM) && existsSync(POPUP_PAGE)
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -31,5 +36,6 @@ export default defineConfig({
   build: {
     target: APP_JS_TARGET,
     cssTarget: APP_CSS_TARGET,
+    rolldownOptions: { input: HAS_POPUP ? ['index.html', POPUP_PAGE] : 'index.html' },
   },
 })

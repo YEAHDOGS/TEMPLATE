@@ -1,0 +1,46 @@
+name: Publish app previews
+description: Puts the files in out/ on one download page for this branch, and links it on the commit.
+# The job needs the permissions `contents: write` and `statuses: write`.
+
+inputs:
+  name:
+    description: The preview's name
+    required: true
+  url:
+    description: The address of the web preview, when there is one
+    default: ''
+  token:
+    description: The job's github.token
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+        BRANCH: ${{ github.ref_name }}
+        NAME: ${{ inputs.name }}
+        ADDRESS: ${{ inputs.url }}
+      run: |
+        tag="preview-$NAME"
+        page="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases"
+        {
+          printf 'Newest push to `%s`.\n\n' "$BRANCH"
+          [ -z "$ADDRESS" ] || printf -- '- **[Web and iPhone](%s)**: opens in any browser\n' "$ADDRESS"
+          for entry in \
+            'windows.exe|Windows|if a warning appears, choose More info, then Run anyway' \
+            'macos.dmg|Mac (Apple silicon)|the first time, allow it under System Settings > Privacy & Security' \
+            'linux.AppImage|Linux|make it executable, then open it' \
+            'android.apk|Android|allow installing from your browser when asked' \
+            'ios-simulator.zip|iPhone simulator|for a Mac with Xcode'
+          do
+            IFS='|' read -r file label hint <<< "$entry"
+            [ ! -f "out/$file" ] || printf -- '- **[%s](%s/download/%s/%s)**: %s\n' "$label" "$page" "$tag" "$file" "$hint"
+          done
+        } > notes.md
+        gh release delete "$tag" --cleanup-tag --yes 2>/dev/null || true
+        gh release create "$tag" out/* --prerelease --target "$GITHUB_SHA" --title "Preview: $BRANCH" --notes-file notes.md
+        cat notes.md >> "$GITHUB_STEP_SUMMARY"
+        gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state=success -f context='Get the apps' -f description='Downloads for each platform' -f target_url="$page/tag/$tag"

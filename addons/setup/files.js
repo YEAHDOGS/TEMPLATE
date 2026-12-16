@@ -8,6 +8,10 @@ const ADDONS_DIR = join(ROOT, 'addons');
 const NOT_IN_FILE_NAMES = /[/\\:*?"<>|]/g;
 const JSON_LIKE = ['.json', '.jsonc', '.toml'];
 const MARKER = (name) => new RegExp(`[ \\t]*<!-- setup:${name} -->\\r?\\n(?:[\\s\\S]*?[ \\t]*<!-- /setup:${name} -->\\r?\\n)?`);
+// The taskbar icon's one switch, and what its pop-up says in the template's own demo app.
+const TRAY_SWITCH = /^ *"trayIcon": .*\n/m;
+const TRAY_MESSAGE = "'This is the template.'";
+const TEMPLATE_PACKAGE = 'template';
 const TEMPLATE_NAME = /"name": "template"/;
 const TEMPLATE_CREDIT = 'Created from the DOGS template.';
 const DATA_RULE = 'Stay inside the free tier: cache responses, lazy load, and keep data locally so each visitor makes as few requests as possible.';
@@ -43,9 +47,16 @@ function addNativeAuth(pkg) {
   Object.assign(pkg.dependencies, JSON.parse(readAddon('accounts/native/package.json')).dependencies);
 }
 
+/** Makes the taskbar pop-up introduce the new app. */
+function writeTrayMessage(title) {
+  // A `<` could end the component's script early.
+  const message = JSON.stringify(`This is ${title}.`).replace(/</g, '\\u003c');
+  write('src/Tray.svelte', read('src/Tray.svelte').replace(TRAY_MESSAGE, () => message));
+}
+
 /**
  * Adds everything the app needs and nothing else.
- * @param {{ name: string, description: string, hasAccounts: boolean, platforms: string[], native: string[], environments: string[], values: Record<string, string> }} app
+ * @param {{ name: string, description: string, hasAccounts: boolean, hasTray: boolean, title: string, platforms: string[], native: string[], environments: string[], values: Record<string, string> }} app
  */
 export function writeApp(app) {
   const { name: _name, description: _description, version: _version, ...template } = JSON.parse(read('package.json'));
@@ -63,6 +74,9 @@ export function writeApp(app) {
     if (app.hasAccounts) addNativeAuth(pkg);
     const values = { ...app.values, __APP_PRODUCT__: app.title.replace(NOT_IN_FILE_NAMES, '').trim() || app.name };
     ['src/tauri/tauri.conf.json', 'src/tauri/Cargo.toml'].forEach((path) => fillFile(path, values));
+    const config = 'src/tauri/tauri.conf.json';
+    if (!app.hasTray) write(config, read(config).replace(TRAY_SWITCH, ''));
+    if (app.name !== TEMPLATE_PACKAGE) writeTrayMessage(app.title);
     const deploy = '.github/workflows/deploy.yml';
     write(deploy, `${read(deploy)}\n${readAddon('desktop/preview-job.yml')}`);
     const workflow = '.github/workflows/build-apps.yml';

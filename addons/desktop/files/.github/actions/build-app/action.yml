@@ -78,7 +78,7 @@ runs:
         BUNDLES: ${{ inputs.channel == 'preview' && 'appimage' || 'deb,rpm,appimage' }}
       run: |
         sudo apt-get update
-        sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xdg-utils
+        sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xdg-utils
         npx tauri build --bundles "$BUNDLES"
         find src/tauri/target/release/bundle -maxdepth 2 \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp {} out/ \;
 

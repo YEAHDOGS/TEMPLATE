@@ -46,6 +46,10 @@ jobs:
   check:
     needs: update
     if: needs.update.outputs.commit
+    # What its publish job asks for. That job is skipped here, but GitHub checks this first.
+    permissions:
+      contents: write
+      statuses: write
     uses: ./.github/workflows/check-template.yml
     with:
       ref: ${{ needs.update.outputs.commit }}

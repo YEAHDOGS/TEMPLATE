@@ -18,6 +18,7 @@ const PLATFORMS = [
   { label: 'Linux', value: 'linux' },
 ];
 const DEFAULT_PLATFORMS = ['web'];
+const DESKTOP_PLATFORMS = ['windows', 'macos', 'linux'];
 // Every branch gets a preview whatever is picked here.
 const ENVIRONMENT_SETS = [
   { environments: ['production'], summary: 'Production only: master goes live' },
@@ -67,7 +68,10 @@ async function main() {
   }
   const native = platforms.filter((platform) => platform !== 'web');
 
+  const isDesktop = platforms.some((platform) => DESKTOP_PLATFORMS.includes(platform));
+
   console.log('');
+  const hasTray = isDesktop && (await confirm('Taskbar icon that opens a small pop-up? (Windows, macOS, Linux)', false));
   const hasAccounts = await confirm('Does it need accounts or saved data? (Clerk sign-in, an API and a database)', true);
   const clerkKey = hasAccounts ? await ask(`Clerk publishable key ${COLOR.dim}(blank makes a new development Clerk app)${COLOR.reset}`, SHARED_CLERK_KEY) : '';
 
@@ -99,7 +103,7 @@ async function main() {
 
   const identifier = APP_ID_PREFIX + name.replace(/[^a-z0-9]/g, '').replace(/^(?=\d|$)/, 'app');
   const app = {
-    name, title, description, platforms, native, environments, hasAccounts, statements, dataUrl,
+    name, title, description, platforms, native, environments, hasAccounts, hasTray, statements, dataUrl,
     values: {
       __APP_NAME__: name,
       __APP_CFNAME__: name.replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').slice(0, MAX_CLOUDFLARE_NAME).replace(/-+$/, '') || DEFAULT_CLOUDFLARE_NAME,
