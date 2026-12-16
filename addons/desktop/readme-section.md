@@ -1,6 +1,8 @@
-
 ## Native apps (Tauri 2)
 
 Selected targets: __PLATFORMS__.
 
-`npm run tauri:dev` runs the native shell in development. `npm run tauri:build` builds for the current host. Release artifacts are produced by the manually triggered **Build apps** GitHub Actions workflow, with each selected target built on a compatible runner.
+- `npm run tauri:dev` opens the desktop app in development; `npm run tauri:build` builds an installer for this computer.
+- `npm run tauri -- android init` once, then `npm run tauri -- android dev`. The same for `ios` on a Mac.
+- `npm run tauri:icon` remakes every app icon from `public/favicon.svg`.
+- Installers for every target come from **Actions > Build apps > Run workflow**. The signing secrets it can use are listed at the top of `.github/workflows/build-apps.yml`.

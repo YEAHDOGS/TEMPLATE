@@ -1,0 +1,31 @@
+{
+  // One Worker serves the built app and its API. Databases have no IDs here: Wrangler finds them by name and creates
+  // any that are missing on deploy. The top level is local development; it never touches staging or production.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "__APP_CFNAME__-local",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true },
+  "vars": { "ENVIRONMENT": "development" },
+  "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-local", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__1", "simple": { "limit": 100, "period": 60 } }],
+  "env": {
+    "staging": {
+      "name": "__APP_CFNAME__-staging",
+      "vars": { "ENVIRONMENT": "staging" },
+      "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-staging", "migrations_dir": "migrations" }],
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__2", "simple": { "limit": 100, "period": 60 } }]
+    },
+    "production": {
+      "name": "__APP_CFNAME__",
+      "vars": { "ENVIRONMENT": "production" },
+      "d1_databases": [{ "binding": "DB", "database_name": "__APP_CFNAME__-production", "migrations_dir": "migrations" }],
+      "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "__APP_RATELIMIT__3", "simple": { "limit": 100, "period": 60 } }]
+    }
+  }
+}

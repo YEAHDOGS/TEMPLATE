@@ -1,8 +1,19 @@
 name: Build apps
 
+# Manual: Actions > Build apps > Run workflow. Each platform builds on its own runner and uploads its installers.
+#   Android: signed with the ANDROID_KEYSTORE secret (base64) and ANDROID_KEYSTORE_PASSWORD. Without them the APK gets
+#            a throwaway signature: it installs for testing but can't update an earlier copy.
+#   iOS:     needs the APPLE_* signing secrets (https://v2.tauri.app/distribute/sign/ios/). Without them it builds for
+#            the simulator, which proves the app compiles.
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        default: all
+        options: __PLATFORM_OPTIONS__
+
 permissions:
   contents: read
 
@@ -10,56 +21,34 @@ concurrency:
   group: build-apps-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  NODE_VERSION: "24"
-
 jobs:
-  web:
-    name: Web
-    if: contains(fromJSON('__PLATFORMS_JSON__'), 'web')
+  plan:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-      - name: Install
-        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: web
-          path: dist
-          if-no-files-found: error
+      - id: plan
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          # The app's targets. Add or remove one here and in the options above.
+          TARGETS: __PLATFORMS_JSON__
+        run: |
+          jq -nc --arg platform "$PLATFORM" --argjson targets "$TARGETS" '[
+            { platform: "windows", os: "windows-latest" },
+            { platform: "macos", os: "macos-15" },
+            { platform: "linux", os: "ubuntu-24.04" },
+            { platform: "android", os: "ubuntu-24.04" },
+            { platform: "ios", os: "macos-15" }
+          ] | map(select(.platform as $p | ($targets | index($p)) and ($platform == "all" or $platform == $p)))
+            | "matrix=" + tojson' -r >> "$GITHUB_OUTPUT"
 
-  native:
+  build:
     name: ${{ matrix.platform }}
-    if: contains(fromJSON('__PLATFORMS_JSON__'), matrix.platform)
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: windows
-            os: windows-latest
-            args: --bundles msi,nsis
-            mobile: ''
-          - platform: linux
-            os: ubuntu-24.04
-            args: --bundles deb,rpm,appimage
-            mobile: ''
-          - platform: macos
-            os: macos-15
-            args: --bundles dmg,app
-            mobile: ''
-          - platform: android
-            os: ubuntu-24.04
-            args: --apk
-            mobile: android
-          - platform: ios
-            os: macos-15
-            args: ''
-            mobile: ios
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -68,39 +57,89 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: 24
           cache: npm
-      - name: Install
-        run: if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install Android Rust target
-        if: matrix.platform == 'android'
-        run: rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-      - name: Install iOS Rust targets
-        if: matrix.platform == 'ios'
-        run: rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
-      - name: Install Linux dependencies
-        if: matrix.platform == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
-      - name: Install Android tools
-        if: matrix.platform == 'android'
-        uses: android-actions/setup-android@v3
-      - name: Initialize mobile project
-        if: matrix.platform == 'android' || matrix.platform == 'ios'
-        run: npx tauri ${{ matrix.platform }} init
-      - name: Build native app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Swatinem/rust-cache@v2
         with:
-          args: ${{ matrix.args }}
-          mobile: ${{ matrix.mobile }}
+          workspaces: src/tauri
+
+      - name: Build for Windows
+        if: matrix.platform == 'windows'
+        run: npx tauri build --bundles nsis,msi
+
+      - name: Build for macOS (Intel and Apple silicon)
+        if: matrix.platform == 'macos'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          npx tauri build --target universal-apple-darwin --bundles app,dmg
+
+      - name: Build for Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf xdg-utils
+          npx tauri build --bundles deb,rpm,appimage
+
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build for Android
+        if: matrix.platform == 'android'
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
+          npx tauri android init
+          npm run tauri:icon
+          npx tauri android build --apk
+          keystore="$RUNNER_TEMP/release.jks"
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$keystore"
+          else
+            echo "::warning::No ANDROID_KEYSTORE secret: this APK is for testing only."
+            export ANDROID_KEYSTORE_PASSWORD=throwaway
+            keytool -genkeypair -keystore "$keystore" -storepass throwaway -alias app -keyalg RSA -validity 30 -dname CN=test
+          fi
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          find src/tauri/gen/android -name '*-release-unsigned.apk' | while read -r apk; do
+            "$tools/zipalign" -f -p 4 "$apk" "$apk.aligned"
+            "$tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "${apk%-unsigned.apk}.apk" "$apk.aligned"
+            rm "$apk" "$apk.aligned"
+          done
+
+      - name: Build for iOS
+        if: matrix.platform == 'ios'
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          npx tauri ios init
+          npm run tauri:icon
+          if [ -n "$APPLE_API_PRIVATE_KEY" ]; then
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+            printf '%s' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH"
+            npx tauri ios build --export-method app-store-connect
+          else
+            echo "::warning::No Apple signing secrets: building for the simulator only."
+            npx tauri ios build --target aarch64-sim
+          fi
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
-          path: |
-            src/tauri/target/**/release/bundle/**
-            src/tauri/gen/**/build/outputs/**/*
-            src/tauri/gen/apple/build/**/**/*.ipa
-            src/tauri/gen/apple/build/**/**/*.app
           if-no-files-found: error
+          path: |
+            src/tauri/target/release/bundle/*/*.*
+            src/tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+            src/tauri/gen/android/app/build/outputs/apk/**/*-release.apk
+            src/tauri/gen/apple/build/**/*.ipa
+            src/tauri/gen/apple/build/**/*.app

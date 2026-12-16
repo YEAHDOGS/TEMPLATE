@@ -1,8 +1,9 @@
 ## Native apps (Tauri 2)
 - Selected native targets: __PLATFORMS__.
-- `src/tauri/` is the Rust shell; the Svelte/Vite web app remains the product and must continue to build independently.
-- Detect native-only behavior with `isTauri()` from `@tauri-apps/api/core`. Keep web behavior available when running in a browser.
-- `npm run tauri:dev` opens the Tauri development shell. `npm run tauri:build` builds the current host target. `npm run tauri:build:platforms` builds the selected native targets where the host toolchain supports them.
-- Release builds are manually triggered from `.github/workflows/build-apps.yml`. Each selected platform is built on its required GitHub-hosted runner and uploaded as an artifact.
-- Android builds require Android Studio command line tools and an installed SDK/NDK; iOS builds require macOS and Xcode. Linux and Windows builds use their native runner toolchains.
+- `src/tauri/` is the Rust shell; the Svelte web app is the product and must keep building on its own.
+- Detect the shell with `globalThis.isTauri`, and keep every feature working in a plain browser. Load Tauri packages with a dynamic import so web visitors never download them.
+- The window's content security policy is in `src/tauri/tauri.conf.json`. Keep `script-src` to the app itself and Clerk: the native session token is in webview storage, so a foreign script could read it.
+- `src/tauri/capabilities/default.json` lists what the window may ask the device for. Add a permission only when a feature needs it.
+- The app identifier is also its link scheme and its Clerk callback. Never change it after release.
+- Release builds run from `.github/workflows/build-apps.yml`, each platform on its own runner.
 - Check native window layouts down to 320×320; every responsive layout requirement applies.

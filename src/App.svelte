@@ -17,7 +17,7 @@
 </script>
 
 <main
-  class="h-dvh max-h-dvh w-full flex flex-col justify-between bg-app text-white p-4 sm:p-6 md:p-8 lg:p-12 short:p-3 select-none overflow-hidden relative"
+  class="h-full w-full flex flex-col justify-between bg-app text-white p-4 sm:p-6 md:p-8 lg:p-12 short:p-3 select-none overflow-hidden relative"
 >
   <!-- Subtle Glowing background grids -->
   <div
@@ -43,6 +43,7 @@
         DOGS
       </h1>
     </div>
+    <!-- setup:account-button -->
   </header>
 
   <!-- CENTER BODY (Fits strictly inside viewport bounds) -->
@@ -139,13 +140,3 @@
     </div>
   </footer>
 </main>
-
-<style>
-  /* h-dvh needs Chrome 108+; older app-tier browsers (see APP_CSS_TARGET) fall back to vh to still fill the screen */
-  @supports not (height: 100dvh) {
-    main {
-      height: 100vh;
-      max-height: 100vh;
-    }
-  }
-</style>

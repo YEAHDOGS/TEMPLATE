@@ -1,5 +1,6 @@
 {
-  "name": "DOGS - Modern Svelte Template",
+  "start_url": "/",
+  "name": "DOGS Template",
   "short_name": "DOGS",
   "icons": [
     {
@@ -8,7 +9,7 @@
       "type": "image/svg+xml"
     }
   ],
-  "theme_color": "#000000",
-  "background_color": "#000000",
+  "theme_color": "#050508",
+  "background_color": "#050508",
   "display": "standalone"
 }

@@ -5,11 +5,13 @@
 
 body {
   margin: 0;
-  padding: 0;
   width: 100vw;
   /* dvh fills correctly on mobile even with the address bar visible; vh is the fallback */
-  min-height: 100vh;
+  height: 100vh;
   height: 100dvh;
+  box-sizing: border-box;
+  /* Clear of notches, status bars and home indicators on phones; zero everywhere else */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   overflow: hidden;
   overscroll-behavior: none;
   touch-action: none;
@@ -18,6 +20,18 @@ body {
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
+}
+
+#app {
+  height: 100%;
+}
+
+/* Safari passes the body's user-select on to text fields, which then refuse typing */
+input,
+textarea,
+[contenteditable] {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 /* ── Custom Global Scrollbars (Batman Beyond Theme: Black, White, Red) ── */

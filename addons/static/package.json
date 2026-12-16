@@ -1,0 +1,5 @@
+{
+  "scripts": {
+    "cloud:setup": "npx --yes wrangler@4 pages project create __APP_CFNAME__ --production-branch master"
+  }
+}

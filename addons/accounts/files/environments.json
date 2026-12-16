@@ -1,0 +1,17 @@
+{
+  "development": {
+    "clerkPublishableKey": "",
+    "apiUrl": "",
+    "origins": ["http://localhost:5173"]
+  },
+  "staging": {
+    "clerkPublishableKey": "",
+    "apiUrl": "",
+    "origins": []
+  },
+  "production": {
+    "clerkPublishableKey": "",
+    "apiUrl": "",
+    "origins": []
+  }
+}

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
@@ -12,6 +13,8 @@ const APP_CSS_TARGET = ['chrome99', 'edge99', 'firefox97', 'safari15.4', 'ios15.
 const APP_JS_TARGET = ['chrome99', 'edge99', 'firefox97', 'safari16.4', 'ios16.4']
 // The optional Tauri shell lives in src/tauri; its Rust build output must not trigger dev reloads.
 const NATIVE_SHELL_GLOB = '**/src/tauri/**'
+// Apps with accounts or data have an API, which `npm run dev` serves next to Vite (scripts/dev.js).
+const API_PROXY = existsSync('api/worker.js') ? { '/api': 'http://127.0.0.1:8787' } : undefined
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -20,6 +23,9 @@ export default defineConfig({
     svelte()
   ],
   server: {
+    // Clerk and Tauri are set up for this exact port; fail instead of moving to another one.
+    strictPort: true,
+    proxy: API_PROXY,
     watch: { ignored: [NATIVE_SHELL_GLOB] },
   },
   build: {

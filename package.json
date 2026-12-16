@@ -1,24 +1,26 @@
 {
-  "name": "@dogs/svelte-template",
+  "name": "@dogs/template",
+  "description": "The base for every DOGS app: web, desktop and mobile from one Svelte codebase.",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest",
-    "test:ui": "vitest run --ui",
-    "test:ui:coverage": "vitest run --ui --coverage"
+    "preview": "vite preview",
+    "git:mode": "node scripts/git-mode.js"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "@tailwindcss/vite": "^4.3.3",
-    "svelte": "^5.57.3",
-    "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5",
-    "vitest": "^5.0.3"
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "svelte": "^5.61.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
   },
   "dependencies": {
-    "@lucide/svelte": "^1.62.0"
+    "@lucide/svelte": "^1.92.0"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
