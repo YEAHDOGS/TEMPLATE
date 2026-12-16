@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import tailwindcss from '@tailwindcss/vite'
+import { templateNews } from './scripts/template.js'
 
 // Oldest browsers that get the full app: the first releases with CSS cascade layers, which Tailwind v4 requires.
 // Anything older (down to the Chrome 40 Potato Target) gets the static fallback page in index.html instead.
@@ -21,12 +22,25 @@ const IS_FOR_TAURI = Boolean(process.env.TAURI_ENV_PLATFORM)
 const DESKTOP_PLATFORMS = ['windows', 'darwin', 'linux']
 const POPUP_PAGE = 'tray.html'
 const HAS_POPUP = DESKTOP_PLATFORMS.includes(process.env.TAURI_ENV_PLATFORM) && existsSync(POPUP_PAGE)
+// Says in the terminal, once the app is running, when the DOGS template has something new. Never part of a build.
+/** @type {import('vite').Plugin} */
+const TEMPLATE_NEWS = {
+  name: 'template-news',
+  apply: 'serve',
+  configureServer({ httpServer, config }) {
+    httpServer?.once('listening', async () => {
+      const news = await templateNews()
+      if (news) config.logger.info(`\n${news}`)
+    })
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     tailwindcss(),
-    svelte()
+    svelte(),
+    TEMPLATE_NEWS
   ],
   server: {
     strictPort: IS_FOR_TAURI,

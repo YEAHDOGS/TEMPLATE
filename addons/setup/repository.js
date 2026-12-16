@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { templateCommits } from '../../scripts/template.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const ROOT_BRANCH = 'master';
@@ -27,6 +28,16 @@ export function folderState() {
   if (!TEMPLATE_REMOTE.test(git('remote', 'get-url', 'origin') ?? '')) return 'app';
   const hasOwnWork = git('status', '--porcelain') !== '' || git('log', '--branches', '--not', '--remotes', '--format=%h') !== '' || git('stash', 'list') !== '';
   return hasOwnWork ? 'working' : 'template';
+}
+
+/**
+ * The template commit this folder came from. A repository GitHub made from the template has a history of its own, so the
+ * commit is recognized by its files. Empty when GitHub can't be reached.
+ */
+export async function templateCommit() {
+  const commits = await templateCommits().catch(() => []);
+  const tree = git('rev-parse', 'HEAD^{tree}');
+  return (commits.find(({ commit }) => commit.tree.sha === tree) ?? commits[0])?.sha ?? '';
 }
 
 /** The app repository's remote, when the folder already has one. */

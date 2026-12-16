@@ -3,12 +3,11 @@
 // Node built-ins only, so it runs before `npm install`. The work is in addons/setup/.
 import { spawnSync } from 'node:child_process';
 import { randomInt } from 'node:crypto';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const ROOT = import.meta.dirname;
 const ADDONS_DIR = join(ROOT, 'addons');
-const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons', '.github/workflows/check-template.yml', '.github/workflows/weekly-update.yml'];
 const PLATFORMS = [
   { label: 'Web', value: 'web' },
   { label: 'Android', value: 'android' },
@@ -42,9 +41,9 @@ async function main() {
   if (!existsSync(ADDONS_DIR)) return console.log('Setup already ran here: addons/ is gone.');
   // Loaded here because setup deletes these files; a static import would fail on a second run.
   const { ask, checkMany, choose, closePrompts, COLOR, confirm, IS_TERMINAL } = await import('./addons/setup/prompts.js');
-  const { commitApp, existingRemote, folderState, githubOwners, publishApp } = await import('./addons/setup/repository.js');
-  const { writeApp, writeDocs, writePageMeta } = await import('./addons/setup/files.js');
-  const { GIT_MODES, setGitMode } = await import('./scripts/git-mode.js');
+  const { commitApp, existingRemote, folderState, githubOwners, publishApp, templateCommit } = await import('./addons/setup/repository.js');
+  const { recordTemplate, writeFiles } = await import('./addons/setup/files.js');
+  const { GIT_MODES } = await import('./scripts/git-mode.js');
   const note = (text) => console.log(`${COLOR.yellow}${text}${COLOR.reset}`);
 
   console.log(`\n${COLOR.cyan}--- DOGS app setup ---${COLOR.reset}\n`);
@@ -103,7 +102,7 @@ async function main() {
 
   const identifier = APP_ID_PREFIX + name.replace(/[^a-z0-9]/g, '').replace(/^(?=\d|$)/, 'app');
   const app = {
-    name, title, description, platforms, native, environments, hasAccounts, hasTray, statements, dataUrl,
+    name, title, description, platforms, native, environments, hasAccounts, hasTray, statements, dataUrl, gitMode: gitMode.id,
     values: {
       __APP_NAME__: name,
       __APP_CFNAME__: name.replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '').slice(0, MAX_CLOUDFLARE_NAME).replace(/-+$/, '') || DEFAULT_CLOUDFLARE_NAME,
@@ -115,16 +114,14 @@ async function main() {
     },
   };
   console.log(`\n${COLOR.cyan}Writing ${title}...${COLOR.reset}`);
-  writeApp(app);
-  writePageMeta(app);
-  writeDocs(app, (text) => setGitMode(text, gitMode));
+  // Read before the files change: it recognizes the template by them.
+  const commit = await templateCommit();
+  writeFiles(app);
+  recordTemplate(app, commit);
   if (hasAccounts) await connectClerk(clerkKey, native.length > 0, note);
   const { HOW_TO_CONNECT, localCredentials, recordAddress, shareCredentials } = await import('./scripts/cloud.js');
   const keys = connects ? localCredentials() : null;
   if (keys) await recordAddress(keys).catch((error) => note(error.message));
-  SETUP_PATHS.forEach((path) => rmSync(join(ROOT, path), { recursive: true, force: true }));
-  // The template's lockfile doesn't cover the add-ons; installing writes the app's own, which CI needs.
-  rmSync(join(ROOT, 'package-lock.json'), { force: true });
 
   console.log(`${COLOR.cyan}Installing packages...${COLOR.reset}`);
   const installed = spawnSync(NPM_INSTALL, { cwd: ROOT, stdio: 'inherit', shell: true }).status === 0;

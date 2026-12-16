@@ -6,7 +6,10 @@ name: Weekly update
 # Setup deletes this file from the apps.
 on:
   schedule:
+    # The later two are second chances, for when a download server was busy. They do nothing if the first one worked.
     - cron: '17 9 * * 1'
+    - cron: '17 13 * * 1'
+    - cron: '17 17 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -69,7 +72,7 @@ jobs:
 
   report:
     needs: [update, check, publish]
-    if: failure()
+    if: failure() && (github.event_name == 'workflow_dispatch' || github.event.schedule == '17 17 * * 1')
     runs-on: ubuntu-latest
     permissions:
       issues: write

@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "git:mode": "node scripts/git-mode.js",
-    "cloud": "node scripts/cloud.js"
+    "cloud": "node scripts/cloud.js",
+    "template": "node scripts/template.js"
   },
   "environments": [
     "production"

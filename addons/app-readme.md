@@ -9,6 +9,16 @@ npm install
 npm run dev
 ```
 
+## Template updates
+
+This app came from the DOGS template, which moves to the newest packages every week. Nothing changes here until you say so: `npm run dev` mentions it when the template has something new, and this brings it in, keeping the app's own changes:
+
+```
+npm run template -- update
+```
+
+`template.json` remembers which version of the template the app is on. Don't edit or delete it.
+
 ## Git modes
 
 How AI agents use Git in this repo. Every agent commits under its own name, and `master` is the only root branch (there is no `main`). `npm run git:mode` shows the mode; `npm run git:mode -- <mode>` switches at any point:

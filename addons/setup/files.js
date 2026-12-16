@@ -1,9 +1,11 @@
 // Writes the new app's files for start.js: copies the chosen add-ons and fills in names. Node built-ins only.
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
+import { GIT_MODES, setGitMode } from '../../scripts/git-mode.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const ADDONS_DIR = join(ROOT, 'addons');
+const SETUP_PATHS = ['start.js', 'start.cmd', 'start.bat', 'start.ps1', 'start.sh', 'addons', '.github/workflows/check-template.yml', '.github/workflows/weekly-update.yml'];
 // Windows and macOS don't allow these in the name of an installed app.
 const NOT_IN_FILE_NAMES = /[/\\:*?"<>|]/g;
 const JSON_LIKE = ['.json', '.jsonc', '.toml'];
@@ -14,6 +16,7 @@ const TRAY_MESSAGE = "'This is the template.'";
 const TEMPLATE_PACKAGE = 'template';
 const TEMPLATE_NAME = /"name": "template"/;
 const TEMPLATE_CREDIT = 'Created from the DOGS template.';
+const UPDATE_RULE = '**Template updates**: this app never updates itself. `npm run dev` and `npm run template` say when the template has something new. When the owner asks for a change, first run `npm run template -- update` on the task\'s branch, settle whatever it lists, check that the app still builds, and commit it on its own. Then make the change. Tell the owner in a line what came in.';
 const DATA_RULE = 'Stay inside the free tier: cache responses, lazy load, and keep data locally so each visitor makes as few requests as possible.';
 
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -58,7 +61,7 @@ function writeTrayMessage(title) {
  * Adds everything the app needs and nothing else.
  * @param {{ name: string, description: string, hasAccounts: boolean, hasTray: boolean, title: string, platforms: string[], native: string[], environments: string[], values: Record<string, string> }} app
  */
-export function writeApp(app) {
+function writeApp(app) {
   const { name: _name, description: _description, version: _version, ...template } = JSON.parse(read('package.json'));
   const pkg = { name: app.name, description: app.description, version: '1.0.0', ...template };
   pkg.environments = app.environments;
@@ -99,7 +102,7 @@ export function writeApp(app) {
 }
 
 /** Points the page title, description and web manifest at the new app. */
-export function writePageMeta({ title, description }) {
+function writePageMeta({ title, description }) {
   const escapeHtml = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   write('index.html', read('index.html')
     .replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)}</title>`)
@@ -111,9 +114,8 @@ export function writePageMeta({ title, description }) {
 /**
  * Writes the app's README and its AGENTS.md: the Project section, the native rules and the chosen Git mode.
  * @param {any} app
- * @param {(text: string) => string} withGitMode Sets the Git mode block.
  */
-export function writeDocs(app, withGitMode) {
+function writeDocs(app) {
   const stack = ['Vite', 'Svelte 5', 'Tailwind CSS v4', 'JavaScript with JSDoc', app.hasAccounts ? 'Clerk accounts, one Cloudflare Worker with D1' : 'Cloudflare Pages (static, no accounts or data)', ...(app.native.length ? ['Tauri 2'] : [])];
   const project = [
     '## Project',
@@ -125,10 +127,12 @@ export function writeDocs(app, withGitMode) {
     ...app.statements.map((statement) => `- ${statement}`),
     ...(app.dataUrl ? [`- **Data**: Loaded from ${app.dataUrl}. ${DATA_RULE}`] : []),
     `- ${TEMPLATE_CREDIT}`,
+    `- ${UPDATE_RULE}`,
     '',
   ].join('\n');
   const native = app.native.length ? `${readAddon('desktop/agents-section.md').replace('__PLATFORMS__', app.native.join(', ')).trimEnd()}\n\n` : '';
-  write('AGENTS.md', withGitMode(read('AGENTS.md').replace(MARKER('project'), () => project).replace(MARKER('desktop'), () => native)));
+  const mode = GIT_MODES.find(({ id }) => id === app.gitMode) ?? GIT_MODES[0];
+  write('AGENTS.md', setGitMode(read('AGENTS.md').replace(MARKER('project'), () => project).replace(MARKER('desktop'), () => native), mode));
 
   const sections = [
     readAddon('app-readme.md'),
@@ -138,4 +142,23 @@ export function writeDocs(app, withGitMode) {
     ...(app.native.length && app.hasAccounts ? [readAddon('accounts/native/readme-section.md')] : []),
   ];
   write('README.md', `${sections.map((section) => fill(section, app.values).trim()).join('\n\n')}\n`);
+}
+
+/**
+ * Turns this checkout of the template into the app, and removes everything only setup needs. Must depend on nothing but
+ * `app`: template updates run it again later and compare the results.
+ * @param {any} app
+ */
+export function writeFiles(app) {
+  writeApp(app);
+  writePageMeta(app);
+  writeDocs(app);
+  SETUP_PATHS.forEach((path) => rmSync(join(ROOT, path), { recursive: true, force: true }));
+  // The template's lockfile doesn't cover the add-ons; installing writes the app's own, which CI needs.
+  rmSync(join(ROOT, 'package-lock.json'), { force: true });
+}
+
+/** Saves the answers and the template's version, which is what makes updates possible. */
+export function recordTemplate(app, commit) {
+  write('template.json', `${JSON.stringify({ commit, app }, null, 2)}\n`);
 }

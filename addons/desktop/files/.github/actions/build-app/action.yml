@@ -106,12 +106,12 @@ runs:
         export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
         npx tauri android init
         npm run tauri:icon
-        # Java's package servers sometimes turn GitHub's shared machines away for a minute.
-        for attempt in 1 2 3; do
+        # Java's package servers sometimes turn GitHub's shared machines away for a few minutes.
+        for attempt in 1 2 3 4 5; do
           # shellcheck disable=SC2086 # An empty TARGETS means all of them.
           if npx tauri android build --apk $TARGETS; then break; fi
-          [ "$attempt" -lt 3 ] || exit 1
-          sleep 60
+          [ "$attempt" -lt 5 ] || exit 1
+          sleep $((attempt * 120))
         done
         # Previews share a public key, so each one installs over the last. Releases need the app's own key.
         keystore=src/tauri/preview.keystore

@@ -47,6 +47,10 @@ Pushing a branch is enough. A minute later it is online at its own address, and 
 
 Three environments is the most an app can have. `npm run cloud -- enable staging` (or `dev`) turns one on later.
 
+## Keeping apps up to date
+
+This template updates itself every Monday. Apps don't: each one stays as it is until its next change. `npm run dev` in an app says when the template has something new, `npm run template -- update` brings it in without touching the app's own work, and AI agents do that first whenever they are asked for a change.
+
 ## Git modes
 
 How AI agents use Git in an app. Every agent commits under its own name, and `master` is the only root branch; there is no `main`.
@@ -82,6 +86,6 @@ Each generated app's README covers its own commands and first deploy.
 | `start.js`, `addons/setup/` | Setup: questions, files, Git and GitHub. `start.cmd`, `start.bat`, `start.ps1` and `start.sh` only launch it |
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
 | `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
-| `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency to its newest version and keeps it if everything still builds. `addons/setup/update.js` does the updating; run it by hand any time |
+| `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency to its newest version and keeps it if everything still builds. It tries again twice that day before it opens an issue. `addons/setup/update.js` does the updating; run it by hand any time |
 | `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform. Also puts the demo app on the Releases page, for `master` and for each branch |
 | `scripts/`, `wrangler.jsonc`, `.github/workflows/deploy.yml` | The Git mode switch, and Cloudflare deploys, previews and environments. This repo and every app share them |
