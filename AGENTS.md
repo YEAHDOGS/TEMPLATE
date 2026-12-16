@@ -8,7 +8,7 @@ Rules for every AI agent working in this repository.
 - **What it is**: The base every DOGS app is created from. `start.js` asks what the app is, writes only what it needs, then installs, commits and publishes it.
 - Keep `start.js`, the `start.*` launchers and `addons/` working whenever the template changes. After a change, generate a web app without accounts and an all-platform app with accounts, and build both.
 - **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1, R2 and Pages, and Tauri 2. No ORM. No TS.
-- **Updates**: `.github/workflows/weekly-update.yml` moves every dependency to its newest version each Monday, and master only gets it if apps still build on every platform. When it opens an issue, fix that before other work.
+- **Updates**: `.github/workflows/weekly-update.yml` moves every dependency and skill to its newest version each Monday, and master only gets it if apps still build on every platform. When it opens an issue, fix that before other work.
 - **Demo**: `template.dogs.red`, the landing page on Cloudflare Pages. Strictly static: never give it sign-in, an API or a database.
 <!-- /setup:project -->
 
@@ -82,6 +82,15 @@ Every dependency is a cost: bundle size, security surface, install scripts and u
 - **Logic stays out of markup.** State machines and business logic live in plain JS modules or classes next to the component that uses them. They move to `src/lib/` only once more than one component needs them.
 - **Reusable UI.** Build standalone components and reuse them rather than copying markup.
 - **Strings.** Lists of more than 10 UI strings or items go in `.json` files beside their component, ready for translation.
+
+## Design skills
+These come with the repo, in `.agents/skills/`, with a copy for Claude in `.claude/skills/`. Every agent uses them for every change people can see. If your tool doesn't list them, open the `SKILL.md` files yourself.
+- **`impeccable`**: the design direction. Use it to shape a new screen before writing it, and to critique and polish it before calling it done. It keeps what an app looks like, and why, in that app's own `PRODUCT.md` and `DESIGN.md`: read them first, and keep them true.
+- **Motion and touch**: `emil-design-eng` for the standard, `choreograph` when several things move, `gestures` for anything dragged or swiped, `interrupt-ui` and `animation-performance` to check it, `mobile-native` for phones, `apple-design` for feel. `review-animations`, `improve-animations` and `find-animation-opportunities` look over existing work; `animation-vocabulary` names an effect; `prototype` compares ideas.
+- **`break-ui`**: feed every new screen its worst data before calling it done.
+- **`svelte-core-bestpractices`** and **`svelte-code-writer`**: for every Svelte file.
+- **This file wins over any skill.** Skills often suggest React or an npm package: take the idea, and write it in Svelte with what is already here. Their examples use hex colors and TypeScript; this repo doesn't.
+- Never edit the skills: the template replaces them with their makers' newest versions every week. A rule of our own goes in this file, and an app's look goes in its `DESIGN.md`.
 
 ## Theme and styles
 - All colors, theme tokens, fonts and custom breakpoint variants live in `src/styles/`. Tokens go in `src/styles/theme.css` as Tailwind `@theme` variables.

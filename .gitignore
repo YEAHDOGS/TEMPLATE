@@ -31,3 +31,7 @@ src/tauri/gen/
 *.njsproj
 *.sln
 *.sw?
+
+# The program Impeccable downloads for this computer
+.agents/skills/impeccable/scripts/bin/
+.claude/skills/impeccable/scripts/bin/

@@ -2,10 +2,12 @@
 // the result if real apps still build on every platform. Node built-ins only.
 //   npm packages     in package.json here and in the add-ons, and the whole lockfile
 //   GitHub actions   in this repo's workflows and the ones apps get
+//   agent skills     in .agents/skills and .claude/skills (skills.js)
 // Rust crates and Clerk's scripts need nothing: they already resolve to the newest release of their major version.
 import { spawnSync } from 'node:child_process';
 import { globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { updateSkills } from './skills.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const PACKAGES = globSync(['package.json', 'addons/**/package.json'], { cwd: ROOT });
@@ -91,4 +93,5 @@ async function updateLockfile() {
 
 await updatePackages();
 await updateActions();
+updateSkills(NEWEST_ALLOWED);
 await updateLockfile();

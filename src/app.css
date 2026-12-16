@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Skills for AI agents are full of example class names, which are not this app's styles */
+@source not "../.agents";
+@source not "../.claude";
 /* Colors, theme tokens and custom variants (short:, ultrawide:) */
 @import "./styles/theme.css";
 @import "./styles/legacy-fallback.css";

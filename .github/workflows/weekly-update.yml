@@ -39,10 +39,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - id: save
         run: |
-          if git diff --quiet; then echo "Everything is already up to date."; exit 0; fi
+          git add --all
+          if git diff --cached --quiet; then echo "Everything is already up to date."; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit --quiet --all --message 'Update every dependency'
+          git commit --quiet --message 'Update every dependency'
           git push --force origin "HEAD:refs/heads/$BRANCH"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 

@@ -73,6 +73,7 @@ The command rewrites the rules in `AGENTS.md`. On GitHub's free plan only public
 - **Accounts**: Clerk on every platform, behind one `session` object. Returning users are on screen at first paint, sessions survive going offline, and visitors who never sign in download nothing from Clerk.
 - **API and data**: one Worker serves the app and `/api/*`. Every route needs a signed-in user unless marked open, and is rate-limited. No Clerk secret to deploy, no database IDs to paste.
 - **Native apps**: Tauri 2 with icons, a strict security policy, one running copy at a time, links that open the app, and an optional taskbar icon with its own pop-up.
+- **Design skills for AI agents**: [Impeccable](https://github.com/pbakaus/impeccable), [Emil Kowalski's](https://github.com/emilkowalski/skills) motion and touch set, and [Svelte's own](https://github.com/sveltejs/ai-tools), in the repo so every agent has the same ones. `AGENTS.md` says when to use each.
 - **Delivery**: GitHub Actions tests every push, puts every branch online, builds its installers, deploys `master`, and drafts releases.
 
 Each generated app's README covers its own commands and first deploy.
@@ -83,9 +84,10 @@ Each generated app's README covers its own commands and first deploy.
 | --- | --- |
 | `src/`, `index.html`, `public/` | The app itself. Theme tokens are in `src/styles/theme.css` |
 | `AGENTS.md` | Rules for AI agents. `start.js` rewrites the `<!-- setup:* -->` blocks; `git:mode` rewrites the `<!-- git-mode -->` block |
+| `.agents/`, `.claude/` | The design skills: shared ones, and Claude's copy. `addons/setup/skills.js` lists and updates them |
 | `start.js`, `addons/setup/` | Setup: questions, files, Git and GitHub. `start.cmd`, `start.bat`, `start.ps1` and `start.sh` only launch it |
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
 | `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
-| `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency to its newest version and keeps it if everything still builds. It tries again twice that day before it opens an issue. `addons/setup/update.js` does the updating; run it by hand any time |
+| `.github/workflows/weekly-update.yml` | Every Monday, moves every dependency and skill to its newest version and keeps it if everything still builds. It tries again twice that day before it opens an issue. `addons/setup/update.js` does the updating; run it by hand any time |
 | `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform. Also puts the demo app on the Releases page, for `master` and for each branch |
 | `scripts/`, `wrangler.jsonc`, `.github/workflows/deploy.yml` | The Git mode switch, and Cloudflare deploys, previews and environments. This repo and every app share them |
