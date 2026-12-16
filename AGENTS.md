@@ -69,8 +69,9 @@ Never write the owner's name, pseudonym, alias, or any personal information anyw
 
 ## Dependencies
 Every dependency is a cost: bundle size, security surface, install scripts and upkeep. Keep the list as short as possible.
+- **Never add a package without the owner's explicit instruction**, for the app, the API, the native shell or tooling. Do without whenever it isn't necessary, and ask when it is. Clerk's own packages are allowed without asking, but only if sign-in can't work without them.
 - Native browser APIs, Node built-ins and Svelte features come first. If it can be written cleanly in about 20 lines, write it.
-- A new package needs a stated reason: what it replaces, its size, and why a native version won't do. Prefer packages with no dependencies and no install scripts.
+- When you ask for a package, say why: what it replaces, its size, and why a native version won't do. Prefer packages with no dependencies and no install scripts.
 - Remove packages the moment nothing uses them.
 
 ## Code structure
