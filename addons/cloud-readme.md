@@ -12,11 +12,11 @@ No GitHub needed: `npm run cloud -- preview` puts the current branch online from
 | Environment | When it updates | Data |
 | --- | --- | --- |
 | Local | `npm run dev` | on your computer |
-| Previews, always on | every push to a branch | test data, shared with dev |
+| Previews, always on | every push to a branch | test data |
 | `dev`, optional | every push to a branch; one fixed address | test data |
 | `staging`, optional | every push to `master` | its own |
 | `production`, always on | every push to `master`. With staging on, run **Actions > Deploy > Run workflow** to release | real |
 
-`npm run cloud` shows what is on. `npm run cloud -- enable staging` (or `dev`) and `disable` change it at any time; commit `package.json` afterwards. Addresses are `<branch>-__APP_CFNAME__-dev`, `__APP_CFNAME__-dev`, `__APP_CFNAME__-staging` and `__APP_CFNAME__` on your account's `workers.dev`. Anyone with a link can open it.
+`npm run cloud` shows what is on. `npm run cloud -- enable staging` (or `dev`) and `disable` change it at any time; commit `package.json` afterwards. Each deploy prints its address. Anyone with the link can open it.
 
 **Connect Cloudflare once:** `npm run cloud -- connect` explains which two keys to create and gives them to GitHub. Setup did this already if the keys were on your computer. The first deploy then creates everything else.

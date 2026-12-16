@@ -40,7 +40,7 @@ const NPM_INSTALL = 'npm install --no-audit --no-fund';
 async function main() {
   if (!existsSync(ADDONS_DIR)) return console.log('Setup already ran here: addons/ is gone.');
   // Loaded here because setup deletes these files; a static import would fail on a second run.
-  const { ask, checkMany, choose, closePrompts, COLOR, confirm } = await import('./addons/setup/prompts.js');
+  const { ask, checkMany, choose, closePrompts, COLOR, confirm, IS_TERMINAL } = await import('./addons/setup/prompts.js');
   const { commitApp, existingRemote, folderState, githubOwners, publishApp } = await import('./addons/setup/repository.js');
   const { writeApp, writeDocs, writePageMeta } = await import('./addons/setup/files.js');
   const { GIT_MODES, setGitMode } = await import('./scripts/git-mode.js');
@@ -84,16 +84,17 @@ async function main() {
     dataUrl = await ask('Data source URL (blank for none)');
   }
 
+  // Publishing needs a person's yes: piped answers that end early must never create or push a repository.
   const remote = existingRemote();
   const owners = remote ? [] : githubOwners();
   let publish = false;
   let target = null;
-  if (remote) publish = await confirm(`Commit and push the app to ${remote}?`, true);
-  else if (owners.length && (publish = await confirm('Create its GitHub repository and push?', true))) {
+  if (remote) publish = await confirm(`Commit and push the app to ${remote}?`, IS_TERMINAL);
+  else if (owners.length && (publish = await confirm('Create its GitHub repository and push?', IS_TERMINAL))) {
     const owner = await choose('Where', owners, (option) => option);
     target = { repository: `${owner}/${name}`, visibility: await choose('Visibility', VISIBILITIES, (option) => option) };
   }
-  const connects = Boolean(publish && HAS_CLOUDFLARE_KEYS && (await confirm('Let its GitHub Actions deploy with the Cloudflare key on this computer?', true)));
+  const connects = Boolean(publish && HAS_CLOUDFLARE_KEYS && (await confirm('Let its GitHub Actions deploy with the Cloudflare key on this computer?', IS_TERMINAL)));
   closePrompts();
 
   const identifier = APP_ID_PREFIX + name.replace(/[^a-z0-9]/g, '').replace(/^(?=\d|$)/, 'app');

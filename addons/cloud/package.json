@@ -1,5 +1,0 @@
-{
-  "scripts": {
-    "cloud": "node scripts/cloud.js"
-  }
-}

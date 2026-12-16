@@ -7,21 +7,22 @@ Rules for every AI agent working in this repository.
 - **Name**: DOGS Template (`YEAHDOGS/TEMPLATE`)
 - **What it is**: The base every DOGS app is created from. `start.js` asks what the app is, writes only what it needs, then installs, commits and publishes it.
 - Keep `start.js`, the `start.*` launchers and `addons/` working whenever the template changes. After a change, generate a web app without accounts and an all-platform app with accounts, and build both.
-- **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1 and R2, and Tauri 2. No ORM. No TS.
+- **Main tech stack**: Vite, Svelte 5, Tailwind CSS v4, JavaScript with JSDoc, Clerk, Cloudflare Workers, D1, R2 and Pages, and Tauri 2. No ORM. No TS.
+- **Demo**: `template.dogs.red`, the landing page on Cloudflare Pages. Strictly static: never give it sign-in, an API or a database.
 <!-- /setup:project -->
 
 ## Cloudflare environments
-- Everything runs on Cloudflare Workers. Cloudflare Pages is being folded into Workers, so no app uses it.
-  - **No data and no logins**: the built app is served as static files. No server code, D1 or R2.
-  - **Data or logins**: the same Worker also runs an API that connects to D1, R2 and other bindings. The web and native clients reach data only through that API.
+- The architecture is Cloudflare serverless. What the app needs decides where it runs:
+  - **No data and no logins**: strictly static files on Cloudflare Pages. No server code, D1 or R2.
+  - **Data or logins**: one Cloudflare Worker serves the app and an API that connects to D1, R2 and other bindings. The web and native clients reach data only through that API.
 - Use Cloudflare bindings and D1 APIs directly, with R2 for object storage when needed. Stay inside the free tier, cache responses, lazy load, and cache data locally so each visitor makes as few requests as possible, but cache smart: a changed R2 file must be noticed right away.
-- Server code lives in `api/`: routes in `api/worker.js`, sign-in checks in `api/auth.js`, SQL migrations in `api/migrations/`. Wrangler is configured in `wrangler.jsonc`, and `scripts/cloud.js` (`npm run cloud`) does every deploy. The optional Tauri shell lives in `src/tauri/`.
-- **At most three environments**, each with its own Worker and database. `package.json` lists the ones in use under `environments`:
+- Server code lives in `api/`: routes in `api/worker.js`, sign-in checks in `api/auth.js`, SQL migrations in `api/migrations/`. Cloudflare is configured in `wrangler.jsonc`, and `scripts/cloud.js` (`npm run cloud`) does every deploy. The optional Tauri shell lives in `src/tauri/`.
+- **At most three environments**, each with its own address, and its own Worker and database when the app has data. `package.json` lists the ones in use under `environments`:
   - **`production`**, always: live users and real data. Deployed only from `master`.
   - **`staging`**, optional: every push to `master` goes there first, and the owner releases to production by running the Deploy workflow.
   - **`dev`**, optional: one fixed address that always shows the newest push to any branch.
 - **Local** is `npm run dev`: the API, a database file under `.wrangler/state/`, and Vite together. That data is never committed or connected to anything.
-- **Previews are not an environment, and they are always on.** Every push to a branch gets its own address through Cloudflare Workers Previews, using dev's test data, plus app downloads for each native target connected to that address.
+- **Previews are not an environment, and they are always on.** Every push to a branch gets its own address on Cloudflare, using dev's test data when the app has any, plus app downloads for each native target connected to that address.
 - **A feature isn't done until a person can open it.** Push the branch, wait for its Deploy run to pass, open the preview yourself, and give the owner the links: the web preview, and the downloads page when the app has native targets. If the repo isn't connected to Cloudflare, say so and point to `npm run cloud -- connect`.
 - Never let dev, staging or previews use production's data. Previews inherit no settings: every binding added to `wrangler.jsonc` goes in the top level, `env.dev`, `env.dev.previews` and `env.staging`, each with its own resource. Cron triggers and queue consumers don't run in previews; check those on dev.
 - Database changes are SQL migrations, the only source of the schema; never repeat it in application code. Every branch shares dev's database, so keep migrations additive and backward compatible, name them with unique timestamps, and never reset that database from a branch. A destructive production migration needs a tested recovery plan and a backup.

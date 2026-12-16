@@ -8,7 +8,7 @@ const ADDONS_DIR = join(ROOT, 'addons');
 const NOT_IN_FILE_NAMES = /[/\\:*?"<>|]/g;
 const JSON_LIKE = ['.json', '.jsonc', '.toml'];
 const MARKER = (name) => new RegExp(`[ \\t]*<!-- setup:${name} -->\\r?\\n(?:[\\s\\S]*?[ \\t]*<!-- /setup:${name} -->\\r?\\n)?`);
-const NATIVE_JOB = /\n[ \t]*# setup:native\r?\n([\s\S]*?)[ \t]*# \/setup:native\r?\n/;
+const TEMPLATE_NAME = /"name": "template"/;
 const TEMPLATE_CREDIT = 'Created from the DOGS template.';
 const DATA_RULE = 'Stay inside the free tier: cache responses, lazy load, and keep data locally so each visitor makes as few requests as possible.';
 
@@ -51,18 +51,20 @@ export function writeApp(app) {
   const { name: _name, description: _description, version: _version, ...template } = JSON.parse(read('package.json'));
   const pkg = { name: app.name, description: app.description, version: '1.0.0', ...template };
   pkg.environments = app.environments;
-  addAddon(pkg, 'cloud', app.values);
-  addAddon(pkg, app.hasAccounts ? 'accounts' : 'static', app.values);
-  fillFile('wrangler.jsonc', app.values);
-  // Branches of a web-only app have no installers to build.
-  const deploy = '.github/workflows/deploy.yml';
-  write(deploy, read(deploy).replace(NATIVE_JOB, (_match, job) => (app.native.length ? `\n${job}` : '')));
+  if (app.hasAccounts) {
+    addAddon(pkg, 'accounts', app.values);
+    fillFile('wrangler.jsonc', app.values);
+  } else {
+    write('wrangler.jsonc', read('wrangler.jsonc').replace(TEMPLATE_NAME, `"name": "${app.values.__APP_CFNAME__}"`));
+  }
 
   if (app.native.length) {
     addAddon(pkg, 'desktop', app.values);
     if (app.hasAccounts) addNativeAuth(pkg);
     const values = { ...app.values, __APP_PRODUCT__: app.title.replace(NOT_IN_FILE_NAMES, '').trim() || app.name };
     ['src/tauri/tauri.conf.json', 'src/tauri/Cargo.toml'].forEach((path) => fillFile(path, values));
+    const deploy = '.github/workflows/deploy.yml';
+    write(deploy, `${read(deploy)}\n${readAddon('desktop/preview-job.yml')}`);
     const workflow = '.github/workflows/build-apps.yml';
     write(workflow, read(workflow)
       .replace('__PLATFORM_OPTIONS__', `[${['all', ...app.native].join(', ')}]`)
@@ -98,7 +100,7 @@ export function writePageMeta({ title, description }) {
  * @param {(text: string) => string} withGitMode Sets the Git mode block.
  */
 export function writeDocs(app, withGitMode) {
-  const stack = ['Vite', 'Svelte 5', 'Tailwind CSS v4', 'JavaScript with JSDoc', app.hasAccounts ? 'Clerk accounts, one Cloudflare Worker with D1' : 'static files on Cloudflare Workers (no accounts or data)', ...(app.native.length ? ['Tauri 2'] : [])];
+  const stack = ['Vite', 'Svelte 5', 'Tailwind CSS v4', 'JavaScript with JSDoc', app.hasAccounts ? 'Clerk accounts, one Cloudflare Worker with D1' : 'Cloudflare Pages (static, no accounts or data)', ...(app.native.length ? ['Tauri 2'] : [])];
   const project = [
     '## Project',
     `- **Name**: ${app.title} (\`${app.name}\`)`,
@@ -117,7 +119,7 @@ export function writeDocs(app, withGitMode) {
   const sections = [
     readAddon('app-readme.md'),
     ...(app.hasAccounts ? [readAddon('accounts/readme-section.md')] : []),
-    readAddon('cloud/readme-section.md'),
+    readAddon('cloud-readme.md'),
     ...(app.native.length ? [readAddon('desktop/readme-section.md').replace('__PLATFORMS__', app.native.join(', '))] : []),
     ...(app.native.length && app.hasAccounts ? [readAddon('accounts/native/readme-section.md')] : []),
   ];

@@ -1,5 +1,7 @@
 # TEMPLATE
 
+Demo: [template.dogs.red](https://template.dogs.red)
+
 The base for every DOGS app. One Svelte codebase that runs on the web, Windows, macOS, Linux, Android and iOS, with accounts, an API and a database when the app needs them.
 
 ## Make an app
@@ -16,7 +18,7 @@ Setup asks a few questions, writes only what the app needs, deletes itself, then
 | Question | What it decides |
 | --- | --- |
 | Target platforms | Web only, or a Tauri 2 app for any mix of Android, iOS, Windows, macOS and Linux |
-| Accounts or saved data? | Yes: Clerk sign-in, an API and a D1 database. No: static files, free to serve. Both run on Cloudflare Workers |
+| Accounts or saved data? | Yes: Clerk sign-in, an API and a D1 database. No: a static site on Cloudflare Pages |
 | Clerk publishable key | Blank makes a development Clerk app on the spot, with a link to claim it |
 | Cloudflare environments | Production always, plus `staging`, `dev` or both. Every branch gets a preview whatever you pick |
 | Git mode | How AI agents use Git (below) |
@@ -78,8 +80,6 @@ Each generated app's README covers its own commands and first deploy.
 | `AGENTS.md` | Rules for AI agents. `start.js` rewrites the `<!-- setup:* -->` blocks; `git:mode` rewrites the `<!-- git-mode -->` block |
 | `start.js`, `addons/setup/` | Setup: questions, files, Git and GitHub. `start.cmd`, `start.bat`, `start.ps1` and `start.sh` only launch it |
 | `addons/accounts/` | Clerk, the Worker, D1. `native/` is added when the app also has native targets |
-| `addons/cloud/` | Deploys, previews and environments, for every app |
-| `addons/static/` | The Worker config for apps without accounts or data |
 | `addons/desktop/` | The Tauri shell and the workflow that builds previews and releases |
 | `.github/workflows/check-template.yml` | Generates apps from every branch of this template and builds them on every platform |
-| `scripts/git-mode.js` | The Git mode switch, shared by this repo and every app |
+| `scripts/`, `wrangler.jsonc`, `.github/workflows/deploy.yml` | The Git mode switch, and Cloudflare deploys, previews and environments. This repo and every app share them |

@@ -46,11 +46,10 @@ jobs:
         run: tr '|' '\n' <<< "$ANSWERS" | node start.js
       - run: npm test --if-present
       - run: node scripts/cloud.js ci
-      - name: Check the Cloudflare config
+      - name: Check the Worker's config
         run: |
-          npx --yes wrangler@4 deploy --dry-run --env=
-          npx --yes wrangler@4 deploy --dry-run --env=dev
-          npx --yes wrangler@4 deploy --dry-run --env=staging
+          if grep -q pages_build_output_dir wrangler.jsonc; then exit 0; fi
+          for environment in '' dev staging; do npx wrangler deploy --dry-run --env="$environment"; done
 
   native:
     needs: web

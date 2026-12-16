@@ -1,0 +1,7 @@
+{
+  // Static files on Cloudflare Pages: no server code, no database, no charge per request.
+  // `npm run cloud` deploys it. Branches, and the optional staging and dev addresses, are Pages preview branches.
+  "name": "template",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2026-12-01"
+}

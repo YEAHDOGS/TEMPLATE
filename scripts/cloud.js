@@ -36,10 +36,15 @@ const DATABASE_ID_SLOT = 'FILLED_IN_ON_DEPLOY';
 // A preview's name is the first part of its address, and an address part holds 63 characters.
 const MAX_ADDRESS_PART = 63;
 const HASH_LENGTH = 6;
+// Apps without accounts or data are static files on Cloudflare Pages; the rest are Workers. The config says which.
+const PAGES_SETTING = '"pages_build_output_dir"';
+// Pages cuts the branch part of an address here.
+const MAX_PAGES_NAME = 28;
 const CREDENTIALS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'];
 const CLOUDFLARE_API = 'https://api.cloudflare.com/client/v4';
 export const HOW_TO_CONNECT = `GitHub needs two values from dash.cloudflare.com to deploy this app:
-  CLOUDFLARE_API_TOKEN   My Profile > API Tokens > Create > "Edit Cloudflare Workers", plus Account > D1 > Edit
+  CLOUDFLARE_API_TOKEN   My Profile > API Tokens > Create > "Edit Cloudflare Workers", plus Account > D1 and
+                         Account > Cloudflare Pages, both Edit
   CLOUDFLARE_ACCOUNT_ID  Workers & Pages > Account ID
 Set both as environment variables on this computer, then run \`npm run cloud -- connect\`.
 Every app you make on this computer from then on is connected during setup.`;
@@ -47,6 +52,7 @@ Every app you make on this computer from then on is connected during setup.`;
 const read = (path) => readFileSync(path, 'utf8');
 const wranglerConfig = () => read(WRANGLER_CONFIG_PATH);
 const appName = () => wranglerConfig().match(/"name":\s*"([^"]+)"/)?.[1] ?? '';
+const isStatic = () => wranglerConfig().includes(PAGES_SETTING);
 const hasDatabase = () => wranglerConfig().includes('"d1_databases"');
 /** Environments this app uses, from package.json. @returns {string[]} */
 const enabledEnvironments = () => JSON.parse(read(PACKAGE_PATH)).environments;
@@ -54,7 +60,7 @@ const enabledEnvironments = () => JSON.parse(read(PACKAGE_PATH)).environments;
 /** Runs a command and stops the script with its exit code if it fails. */
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit'], encoding: 'utf8', ...options });
-  if (result.status !== 0) throw new Error(`${args.filter((arg) => !arg.startsWith('-')).slice(0, 4).join(' ')} failed.`);
+  if (result.status !== 0) throw new Error(`Stopped: \`${[command, ...args].join(' ')}\` failed.`);
   return result.stdout;
 }
 
@@ -63,15 +69,13 @@ function wrangler(args, options = {}) {
   mkdirSync(join(ROOT, '.wrangler'), { recursive: true });
   const env = { ...process.env, WRANGLER_OUTPUT_FILE_PATH: REPORT_PATH, WRANGLER_HIDE_BANNER: 'true' };
   if (existsSync(WRANGLER_BIN)) return run(process.execPath, [WRANGLER_BIN, ...args], { env, ...options });
-  return run('npx', ['--yes', WRANGLER_PACKAGE, ...args], { env, shell: IS_WINDOWS, ...options });
+  const npx = ['--yes', WRANGLER_PACKAGE, ...args];
+  // npx is a batch file on Windows, which only a shell can run. Every argument is made of safe characters.
+  return IS_WINDOWS ? run(['npx', ...npx].join(' '), [], { env, shell: true, ...options }) : run('npx', npx, { env, ...options });
 }
 
-/** The address Wrangler's last deploy of this type reported. */
-function deployedAddress(type, pick) {
-  const entries = read(REPORT_PATH).trim().split('\n').map((line) => JSON.parse(line));
-  const address = pick(entries.findLast((entry) => entry.type === type)) ?? '';
-  return address && !address.startsWith('http') ? `https://${address}` : address;
-}
+/** What Wrangler's last deploy of this type reported. */
+const lastReport = (type) => read(REPORT_PATH).trim().split('\n').map((line) => JSON.parse(line)).findLast((entry) => entry.type === type);
 
 /**
  * A branch's name as part of an address: lowercase letters, digits and dashes, cut to fit.
@@ -79,7 +83,7 @@ function deployedAddress(type, pick) {
  */
 export function previewName(branch) {
   const name = branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'branch';
-  const room = MAX_ADDRESS_PART - `-${appName()}-${DEV}`.length;
+  const room = isStatic() ? MAX_PAGES_NAME : MAX_ADDRESS_PART - `-${appName()}-${DEV}`.length;
   if (name.length <= room) return name;
   // Two long names can share a beginning, so the end is replaced with a code that stays unique.
   const code = createHash('sha256').update(branch).digest('hex').slice(0, HASH_LENGTH);
@@ -104,21 +108,45 @@ function prepareDatabase(environment) {
   return id;
 }
 
+/** The app's Pages project, or undefined before the first deploy. */
+function pagesProject() {
+  const projects = JSON.parse(wrangler(['pages', 'project', 'list', '--json'], { stdio: ['ignore', 'pipe', 'inherit'] }));
+  return projects.find((project) => project['Project Name'] === appName());
+}
+
+/** Puts the built files on Pages under a branch name and returns their address. master is production. */
+function deployPages(branch) {
+  // --force: without it Wrangler turns a new Pages project into a Worker when an AI agent runs the command.
+  if (!pagesProject()) wrangler(['pages', 'project', 'create', appName(), '--production-branch', ROOT_BRANCH, '--force']);
+  wrangler(['pages', 'deploy', '--project-name', appName(), '--branch', branch, '--commit-dirty=true']);
+  if (branch !== ROOT_BRANCH) return lastReport('pages-deploy-detailed').alias;
+  return `https://${pagesProject()['Project Domains'].split(', ').at(-1)}`;
+}
+
 /** Deploys an environment to its fixed address and returns that address. */
 function deploy(environment) {
   build(environment);
+  if (isStatic()) return deployPages(environment === PRODUCTION ? ROOT_BRANCH : environment);
   if (hasDatabase()) prepareDatabase(environment);
   wrangler(['deploy', wranglerEnv(environment)]);
-  return deployedAddress('deploy', (entry) => entry?.targets?.[0]);
+  return lastReport('deploy').targets[0];
 }
 
 /** Puts a branch online at its own address, with the dev environment's test data, and returns the address. */
 function preview(branch) {
   build(DEV);
+  if (isStatic()) return deployPages(previewName(branch));
   const databaseId = hasDatabase() ? prepareDatabase(DEV) : '';
   writeFileSync(join(ROOT, PREVIEW_CONFIG), wranglerConfig().replaceAll(DATABASE_ID_SLOT, databaseId));
   wrangler(['preview', '--config', PREVIEW_CONFIG, wranglerEnv(DEV), '--name', previewName(branch)]);
-  return deployedAddress('preview', (entry) => entry?.preview_urls?.[0]);
+  return lastReport('preview').preview_urls[0];
+}
+
+/** Deletes every Pages deployment of a branch. */
+function removePages(branch) {
+  const list = wrangler(['pages', 'deployment', 'list', '--project-name', appName(), '--environment', 'preview', '--json'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const deployments = JSON.parse(list).filter((deployment) => deployment.Branch === branch);
+  for (const { Id } of deployments) wrangler(['pages', 'deployment', 'delete', Id, '--project-name', appName(), '--force']);
 }
 
 /** Deletes a branch's preview and its app downloads. Either may not exist. */
@@ -130,7 +158,8 @@ function remove(branch) {
       console.log(error.message);
     }
   };
-  attempt(() => wrangler(['preview', 'delete', wranglerEnv(DEV), '--name', previewName(branch), '--skip-confirmation']));
+  if (isStatic()) attempt(() => removePages(previewName(branch)));
+  else attempt(() => wrangler(['preview', 'delete', wranglerEnv(DEV), '--name', previewName(branch), '--skip-confirmation']));
   attempt(() => run('gh', ['release', 'delete', `preview-${previewName(branch)}`, '--cleanup-tag', '--yes']));
 }
 

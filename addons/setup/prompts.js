@@ -8,7 +8,7 @@ const EXIT_CODE_INTERRUPTED = 130;
 
 // A terminal gets one short-lived readline per question, which frees stdin for the checkbox list in between.
 // Piped input is read ahead into a queue by one long-lived readline instead.
-const IS_TERMINAL = Boolean(process.stdin.isTTY && process.stdout.isTTY);
+export const IS_TERMINAL = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 const pendingLines = [];
 const waiting = [];
 let inputClosed = false;

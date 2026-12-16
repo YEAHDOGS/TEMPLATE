@@ -46,19 +46,3 @@ jobs:
           ADDRESS: ${{ steps.cloud.outputs.url }}
           LABEL: ${{ steps.cloud.outputs.label }}
         run: gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" --silent -f state=success -f context="Open the $LABEL" -f description="Live on Cloudflare" -f target_url="$ADDRESS"
-
-  # setup:native
-  # A branch's apps for phones and computers, built against that branch's own preview.
-  apps:
-    needs: web
-    if: github.ref_name != 'master'
-    permissions:
-      contents: write
-      statuses: write
-    uses: ./.github/workflows/build-apps.yml
-    with:
-      channel: preview
-      name: ${{ needs.web.outputs.name }}
-      url: ${{ needs.web.outputs.url }}
-    secrets: inherit
-  # /setup:native

@@ -8,8 +8,12 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "git:mode": "node scripts/git-mode.js"
+    "git:mode": "node scripts/git-mode.js",
+    "cloud": "node scripts/cloud.js"
   },
+  "environments": [
+    "production"
+  ],
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tailwindcss/vite": "^4.3.5",
