@@ -93,8 +93,8 @@ runs:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-        key: gradle-${{ hashFiles('package-lock.json') }}
-        restore-keys: gradle-
+        key: android-${{ hashFiles('package-lock.json') }}
+        restore-keys: android-
     - name: Android
       if: inputs.platform == 'android'
       shell: bash
@@ -106,6 +106,22 @@ runs:
         export NDK_HOME="$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)"
         npx tauri android init
         npm run tauri:icon
+        # Maven Central turns away GitHub's shared machines, so Google's official copy of it is asked first.
+        mkdir -p ~/.gradle/init.d
+        cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+        def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+        beforeSettings { settings ->
+          settings.pluginManagement.repositories {
+            maven { url = mirror }
+            google()
+            gradlePluginPortal()
+          }
+        }
+        allprojects {
+          buildscript.repositories { maven { url = mirror } }
+          repositories { maven { url = mirror } }
+        }
+        GRADLE
         # Java's package servers sometimes turn GitHub's shared machines away for a few minutes.
         for attempt in 1 2 3 4 5; do
           # shellcheck disable=SC2086 # An empty TARGETS means all of them.
