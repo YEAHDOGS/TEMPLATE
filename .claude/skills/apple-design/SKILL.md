@@ -3,6 +3,8 @@ name: apple-design
 description: Apple's approach to interface design and fluid, physical motion, translated for the web. Use when building or reviewing gesture-driven UI, spring animations, drag/swipe/sheet interactions, momentum and interruptible transitions, translucent materials and depth, typography (optical sizing, tracking, leading), reduced-motion, or the design foundations (feedback, spatial consistency, restraint) behind Apple-style interfaces.
 ---
 
+> **Text only.** This repo keeps the writing from this skill and nothing that runs. Where it names a script, program, hook, plugin or `npx` command, that part is not here: skip the step, do the work yourself with what the repo already has, and never download, install or run it.
+
 # Apple Design
 
 ## Initial Response

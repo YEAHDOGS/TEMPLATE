@@ -3,6 +3,8 @@ name: emil-design-eng
 description: Emil Kowalski's design-engineering philosophy for UI polish, component design, animation decisions, and the invisible details that make software feel great. Use when building or reviewing a UI component's interactions and polish (press and hover states, popover origin, tooltip timing, transitions vs keyframes, clip-path techniques, drag details) and no narrower skill fits.
 ---
 
+> **Text only.** This repo keeps the writing from this skill and nothing that runs. Where it names a script, program, hook, plugin or `npx` command, that part is not here: skip the step, do the work yourself with what the repo already has, and never download, install or run it.
+
 # Design Engineering
 
 ## Initial Response

@@ -3,6 +3,8 @@ name: svelte-core-bestpractices
 description: Guidance on writing fast, robust, modern Svelte code. Load this skill whenever in a Svelte project and asked to write/edit or analyze a Svelte component or module. Covers reactivity, event handling, styling, integration with libraries and more.
 ---
 
+> **Text only.** This repo keeps the writing from this skill and nothing that runs. Where it names a script, program, hook, plugin or `npx` command, that part is not here: skip the step, do the work yourself with what the repo already has, and never download, install or run it.
+
 ## `$state`
 
 Only use the `$state` rune for variables that should be _reactive_ — in other words, variables that cause an `$effect`, `$derived` or template expression to update. Everything else can be a normal variable.

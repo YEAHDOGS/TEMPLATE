@@ -8,8 +8,6 @@ import { templateCommits } from '../../scripts/template.js';
 const ROOT = join(import.meta.dirname, '..', '..');
 const ROOT_BRANCH = 'master';
 const TEMPLATE_REMOTE = /[/:](YEAHDOGS\/TEMPLATE|[^/]+\/svelte-template)(\.git)?$/i;
-// Windows doesn't keep the mark that lets Macs and Linux run a file, so it is set again in the app's first commit.
-const EXECUTABLES = ['.agents/skills/impeccable/scripts/impeccable', '.claude/skills/impeccable/scripts/impeccable'];
 const DEFAULT_OWNER = 'YEAHDOGS';
 // Setup's own commit carries the company, never the identity of whoever ran it.
 const IDENTITY = ['-c', 'user.name=DOGS', '-c', 'user.email=YEAHDOGS@users.noreply.github.com'];
@@ -66,7 +64,6 @@ export function commitApp(title) {
   if (!existsSync(join(ROOT, '.git')) && git('init', '--initial-branch', ROOT_BRANCH) === null) return false;
   if (git('symbolic-ref', '--short', 'HEAD') === 'main') git('branch', '-m', 'main', ROOT_BRANCH);
   git('add', '--all');
-  git('update-index', '--chmod=+x', ...EXECUTABLES);
   return git(...IDENTITY, 'commit', '--quiet', '--message', `Create ${title} from the DOGS template`) !== null;
 }
 

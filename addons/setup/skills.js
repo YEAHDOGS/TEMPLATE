@@ -1,21 +1,28 @@
 // The design and Svelte skills every app comes with, copied from their makers' own repositories. `.agents/skills` is
 // where Codex, Gemini, Muse and most other agents look; Claude only looks in `.claude/skills`, so it gets a copy.
+// Only Markdown is copied, whatever else a skill comes with: skills are text to read, and nothing in them may run.
 // The weekly update runs this. By hand: `node addons/setup/skills.js`.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const SHARED = '.agents/skills';
 const CLAUDE = '.claude/skills';
 const LICENSES = '.agents/licenses';
+const TEXT_FILE = /\.md$/;
+// Pages that only explain how to install or run Impeccable's program.
+const PROGRAM_MANUALS = ['doctor.md', 'generate.md', 'hooks.md', 'live.md', 'live-setup.md'];
+const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
+const TEXT_ONLY_NOTE = '\n> **Text only.** This repo keeps the writing from this skill and nothing that runs. Where it names a script, program, hook, plugin or `npx` command, that part is not here: skip the step, do the work yourself with what the repo already has, and never download, install or run it.\n';
 // The commit each source is at.
 const VERSIONS_PATH = join(ROOT, '.agents', 'skills.json');
 /**
  * `from` is where a source keeps its skills. A source that writes a separate version for Claude says where in `claude`.
- * Emil Kowalski's pick-ui-library stays out: it recommends React packages to install.
+ * Left out: Emil Kowalski's pick-ui-library, which recommends React packages to install, and Svelte's
+ * svelte-code-writer, which is only instructions for downloading and running a tool.
  * @type {{ repository: string, from: string, claude?: string, skills: string[], licenses: string[] }[]}
  */
 const SOURCES = [
@@ -29,7 +36,7 @@ const SOURCES = [
     ],
     licenses: ['LICENSE'],
   },
-  { repository: 'sveltejs/ai-tools', from: 'tools/skills', skills: ['svelte-code-writer', 'svelte-core-bestpractices'], licenses: ['LICENSE'] },
+  { repository: 'sveltejs/ai-tools', from: 'tools/skills', skills: ['svelte-core-bestpractices'], licenses: ['LICENSE'] },
 ];
 
 /** Runs Git in a folder. Returns its output, or null when it fails. */
@@ -38,10 +45,17 @@ function git(cwd, ...args) {
   return status === 0 ? stdout.trim() : null;
 }
 
-/** Replaces a folder with a fresh copy, so files their makers deleted go too. */
-function replaceFolder(from, to) {
+/** Replaces a skill with a fresh copy of its text, so files its maker deleted go too. */
+function copyText(from, to) {
   rmSync(to, { recursive: true, force: true });
-  cpSync(from, to, { recursive: true });
+  const files = readdirSync(from, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && TEXT_FILE.test(entry.name) && !PROGRAM_MANUALS.includes(entry.name));
+  for (const { parentPath, name } of files) {
+    const target = join(to, relative(from, parentPath), name);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, readFileSync(join(parentPath, name)));
+  }
+  const main = join(to, 'SKILL.md');
+  writeFileSync(main, readFileSync(main, 'utf8').replace(FRONT_MATTER, (start) => start + TEXT_ONLY_NOTE));
 }
 
 /**
@@ -64,8 +78,8 @@ export function updateSkills(cutoff) {
 
       for (const skill of skills) {
         if (!existsSync(join(clone, from, skill, 'SKILL.md'))) throw new Error(`${repository} no longer has the skill ${skill}.`);
-        replaceFolder(join(clone, from, skill), join(ROOT, SHARED, skill));
-        replaceFolder(join(clone, claude, skill), join(ROOT, CLAUDE, skill));
+        copyText(join(clone, from, skill), join(ROOT, SHARED, skill));
+        copyText(join(clone, claude, skill), join(ROOT, CLAUDE, skill));
       }
       mkdirSync(join(ROOT, LICENSES), { recursive: true });
       for (const license of licenses) cpSync(join(clone, license), join(ROOT, LICENSES, `${name}-${license}`));

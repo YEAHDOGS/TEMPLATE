@@ -4,6 +4,8 @@ description: Build multiple genuinely different versions of a UI piece you descr
 disable-model-invocation: true
 ---
 
+> **Text only.** This repo keeps the writing from this skill and nothing that runs. Where it names a script, program, hook, plugin or `npx` command, that part is not here: skip the step, do the work yourself with what the repo already has, and never download, install or run it.
+
 # Prototyping Variants
 
 ## Initial Response

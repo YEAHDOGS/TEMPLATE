@@ -73,7 +73,7 @@ The command rewrites the rules in `AGENTS.md`. On GitHub's free plan only public
 - **Accounts**: Clerk on every platform, behind one `session` object. Returning users are on screen at first paint, sessions survive going offline, and visitors who never sign in download nothing from Clerk.
 - **API and data**: one Worker serves the app and `/api/*`. Every route needs a signed-in user unless marked open, and is rate-limited. No Clerk secret to deploy, no database IDs to paste.
 - **Native apps**: Tauri 2 with icons, a strict security policy, one running copy at a time, links that open the app, and an optional taskbar icon with its own pop-up.
-- **Design skills for AI agents**: [Impeccable](https://github.com/pbakaus/impeccable), [Emil Kowalski's](https://github.com/emilkowalski/skills) motion and touch set, and [Svelte's own](https://github.com/sveltejs/ai-tools), in the repo so every agent has the same ones. `AGENTS.md` says when to use each.
+- **Design skills for AI agents**: [Impeccable](https://github.com/pbakaus/impeccable), [Emil Kowalski's](https://github.com/emilkowalski/skills) motion and touch set, and [Svelte's own](https://github.com/sveltejs/ai-tools), in the repo so every agent has the same ones. Text only: nothing in them runs. `AGENTS.md` says when to use each.
 - **Delivery**: GitHub Actions tests every push, puts every branch online, builds its installers, deploys `master`, and drafts releases.
 
 Each generated app's README covers its own commands and first deploy.
