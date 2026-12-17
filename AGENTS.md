@@ -124,8 +124,42 @@ Every screen gets its own deliberate layout on mobile portrait, mobile landscape
 
 ## Verifying work
 - Before calling a task done, load the site and check every display size, the console, and the layout for cropped or unreachable content.
-- No unit tests for ordinary code unless asked; sign-in checks are the exception (`npm test`, with Node's own test runner). When a change touches the landing page, check that the branding lettering hasn't moved by a single pixel.
+- No unit tests for ordinary code unless asked. Sign-in checks and the applicable security gates below are the exception (`npm test`, with Node's own test runner). Ordinary code stays lean; auth, data, money, uploads and AI do not ship on happy paths alone. When a change touches the landing page, check that the branding lettering hasn't moved by a single pixel.
 - Add JSDoc only to new classes, methods and main utility functions, inline and short.
+
+### Security test gates
+These are template test gates, not a claim that any given app already implements them. Run every gate that applies to a feature the app enables; mark the rest inapplicable, with the reason, in the work record. No new packages or tooling for this without the owner's instruction — Node's test runner and what the repo already has come first.
+
+Fixture, before any attack test:
+- An isolated test environment only: test Clerk instance, test database, test storage and a payment sandbox when those features exist. Fail closed if any identifier, binding or key points at production. Never test attacks against production data or a provider's live sign-in.
+- Four identities: anonymous, user A, user B and an admin, each with separate records. Add a priced item, a limited coupon or benefit, an upload and an AI-accessible record when those features are enabled.
+- Test the API directly, not just the screen: hiding a button or route in the UI is not authorization. After each attack, read the state back from the server and prove nothing changed that should not have.
+
+The fourteen gates:
+1. **Privileged routes.** Every admin or privileged route and API method rejects anonymous, ordinary and wrong-role callers, plus missing, malformed, expired, tampered and wrong-instance tokens.
+2. **Cross-user records.** Swapping another user's account or record ID fails in paths, query strings, JSON bodies, nested objects, bulk calls, lists and search. Ownership comes from the verified token, never a client-sent ID.
+3. **Client secrets.** Plant canary secret values in the test environment, then scan the web bundle, source maps, native bundles and logs for them and for secret-shaped strings. Only explicitly allowlisted publishable values may reach a client; `VITE_*` is public by definition.
+4. **Server-owned pricing.** Tampering with a client-sent price, total, currency or discount never changes what the server charges. The server prices from its own records.
+5. **Quantity and money boundaries.** Negative, zero, fractional, huge and overflow quantities and amounts are rejected or handled exactly; no negative quantity ever creates credit or a refund.
+6. **Payment confirmation.** A forged, unsigned, wrongly signed or replayed payment webhook grants nothing, a real one applies exactly once, and a success redirect or return URL alone never grants anything.
+7. **Limited benefits.** A one-time coupon, trial or limited benefit cannot be replayed or raced: parallel redemptions settle to one, enforced atomically in D1 with unique constraints or conditional writes, not check-then-write in code.
+8. **Mass assignment.** Registration and profile or record updates ignore or reject client-sent role, admin, verified, owner, plan and balance fields. Server-owned fields are set by the server only.
+9. **Sign-in codes.** Prefer Clerk's own flows and never brute-force a provider. Any app-issued code is short-lived, single-use, bound to its purpose and account, and throttled with lockout or backoff; test expiry, reuse and the throttle.
+10. **AI containment.** Hostile text from the user, retrieved content and tool output cannot widen what an AI feature may read or do. Deterministic code rechecks authorization and limits before any action, and privileged or irreversible actions need explicit confirmation outside the model.
+11. **Stored markup.** Executable markup in names, profiles, posts and themes renders as inert text. Raw HTML and user CSS, where theming allows them, are sanitized or constrained so they cannot script, exfiltrate or impersonate UI; test stored, not just reflected, payloads.
+12. **Uploads.** Validate by magic bytes, not extension or declared type; treat SVG as active content; cap size and dimensions; reject path traversal; store under generated keys in private storage; serve only with authorization, safe content types and disposition.
+13. **Repo and environment hygiene.** Secrets, `.env` files and local state are ignored and absent from history; CI plants and scans for canaries; a leaked secret is rotated, not just deleted.
+14. **SQL injection.** Values are always bound parameters, identifiers come from allowlists, and errors returned to clients leak no schema, query or credential detail. Test injection payloads in every filter, sort and search input.
+
+Extensions, when the app has the surface:
+- Preview and environment isolation: previews hold no production data, secrets or bindings, and a preview token or record is worthless in production.
+- Tauri boundary: native commands, filesystem access and deep links validate every argument as hostile; the WebView gets the narrowest command set, and a deep link never carries authority by itself.
+- CORS and CSRF: only the app's own web and native origins, no wildcard credentialed access, and state-changing cookie-authenticated calls are CSRF-protected.
+- Rate and cost limits on expensive, write, upload and AI operations, tested at the limit, not just configured.
+- A route authorization matrix — every route against anonymous, user, owner and admin — kept true as routes are added; an unlisted route fails the gate.
+- Audit logs for privileged and money actions that record who and what, never secrets, tokens or full payment data.
+
+Anti-patterns, never: trusting client-sent IDs, prices, roles or totals; authorization in the UI only; secrets in `VITE_*`, bundles or git; check-then-write races on money or limits; granting on a redirect; raw HTML from users; extension-only upload checks; string-built SQL; testing attacks on production.
 
 <!-- setup:desktop -->
 <!-- /setup:desktop -->
