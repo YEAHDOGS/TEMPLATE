@@ -6,6 +6,6 @@
     "db:new": "wrangler d1 migrations create DB"
   },
   "devDependencies": {
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   }
 }
